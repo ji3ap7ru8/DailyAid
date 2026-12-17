@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="生活小幫手">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<title>生活小幫手 DailyAid</title>
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<div id="splash" role="status">
+  <img src="assets/icon-192.png" alt="" width="96" height="96">
+  <div class="spinner" aria-hidden="true"></div>
+  <p>載入中…</p>
+</div>
+
+<div id="app">
+  <header id="nav"><span>應用程式</span></header>
+  <main id="scroll">
+    <div class="title-row">
+      <h1>應用程式</h1>
+      <button class="avatar" data-open aria-label="帳號"><svg><use href="#i-person"/></svg></button>
+    </div>
+    <ul id="appGrid" hidden></ul>
+    <section id="empty">
+      <svg><use href="#i-grid"/></svg>
+      <h2>目前沒有應用程式</h2>
+      <p>新的小幫手上線後，會顯示在這裡。</p>
+    </section>
+  </main>
+  <nav id="tabbar" aria-label="主選單">
+    <button class="on" id="tabApps" aria-current="page"><svg><use href="#i-grid"/></svg>應用程式</button>
+    <button data-open><svg><use href="#i-person"/></svg>帳號</button>
+  </nav>
+</div>
+
+<dialog id="sheet" aria-labelledby="sheetTitle">
+  <div id="grab"><i></i><button id="close">取消</button></div>
+  <img src="assets/icon-192.png" alt="" width="88" height="88">
+  <h2 id="sheetTitle">登入生活小幫手</h2>
+  <p>使用帳號登入，或先以訪客身分瀏覽。</p>
+  <button class="btn primary" id="google">使用 Google 帳號登入</button>
+  <button class="btn" id="guest">以訪客身分繼續</button>
+  <p id="note" role="alert"></p>
+</dialog>
+
+<svg hidden xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M4 3h5a1 1 0 011 1v5a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1zm11 0h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1V4a1 1 0 011-1zM4 14h5a1 1 0 011 1v5a1 1 0 01-1 1H4a1 1 0 01-1-1v-5a1 1 0 011-1zm11 0h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1v-5a1 1 0 011-1z"/></symbol>
+  <symbol id="i-person" viewBox="0 0 24 24"><path d="M12 12a5 5 0 100-10 5 5 0 000 10zm0 2c-5 0-9 2.7-9 6v1a1 1 0 001 1h16a1 1 0 001-1v-1c0-3.3-4-6-9-6z"/></symbol>
+</svg>
+<script src="assets/app.js"></script>
+</body>
+</html>
