@@ -78,3 +78,20 @@ h1{font-size:34px;font-weight:800}
 .remember input{width:20px;height:20px;accent-color:var(--tint)}
 .remember+.btn.primary{margin-top:4px}
 .or{margin-top:12px;text-align:center;font-size:15px;color:var(--sub)}
+/* 視窗依內容高度顯示，不捲動 */
+#sheet{height:fit-content;overflow:hidden;padding-top:24px}
+#sheet>img{width:80px;height:80px}
+#sheet.signed>img{display:none}
+#sheetTitle{font-size:22px}
+#note:empty{min-height:0;margin:0}
+.card{margin-top:12px}
+.row{display:flex;gap:8px;margin-top:10px}
+.row .btn{margin-top:0}
+.row input{flex:1;min-width:0;height:50px;padding:0 14px;border:1px solid var(--sep);border-radius:14px;background:transparent;font-size:17px;-webkit-user-select:text;user-select:text}
+.row input+.btn{width:auto;flex:none;padding:0 20px}
+.card .seg{margin:10px 0 0}
+.card .btn.primary{margin-top:10px}
+#famId{font-size:14px}
+@media (max-height:700px){#sheet{padding-top:16px}#sheet>img{display:none}.btn,.row input,.fields input{min-height:44px;height:44px}}
+/* 橫向手機等極矮畫面才允許捲動，避免按鈕被切掉 */
+@media (max-height:520px){#sheet{overflow-y:auto;scrollbar-width:none}}

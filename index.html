@@ -59,26 +59,29 @@
   </form>
   <div id="account" hidden>
     <div class="card">
-    <p id="who"></p>
-    <div class="fields"><input id="name" placeholder="暱稱（家人辨識用）" aria-label="暱稱" maxlength="20"></div>
-    <button class="btn" data-act="rename">儲存暱稱</button>
+      <p id="who"></p>
+      <div class="row"><input id="name" placeholder="暱稱" aria-label="暱稱" maxlength="20"><button class="btn" data-act="rename">儲存</button></div>
     </div>
     <div class="card">
-    <h3>家庭</h3>
-    <div id="hasFamily" hidden>
-      <code id="famId"></code>
-      <button class="btn" data-act="copy">複製家庭 ID</button>
-      <button class="btn danger" data-act="leave">退出家庭</button>
+      <h3>家庭</h3>
+      <div id="hasFamily" hidden>
+        <code id="famId"></code>
+        <div class="row"><button class="btn" data-act="copy">複製 ID</button><button class="btn danger" data-act="leave">退出家庭</button></div>
+      </div>
+      <div id="noFamily" hidden>
+        <div class="seg" role="group" aria-label="家庭">
+          <button type="button" data-fam="join" aria-pressed="false">加入家庭</button>
+          <button type="button" data-fam="create" aria-pressed="false">建立家庭</button>
+        </div>
+        <div data-panel="join" hidden>
+          <div class="row"><input id="joinId" placeholder="貼上家庭 ID" aria-label="家庭 ID" autocapitalize="characters" autocorrect="off" spellcheck="false"><button class="btn" data-act="join">加入</button></div>
+        </div>
+        <div data-panel="create" hidden>
+          <button class="btn primary" data-act="create">產生家庭 ID</button>
+        </div>
+      </div>
     </div>
-    <div id="noFamily" hidden>
-      <div class="fields"><input id="joinId" placeholder="貼上家人提供的家庭 ID" aria-label="家庭 ID" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>
-      <button class="btn" data-act="join">加入家庭</button>
-      <p class="or">或</p>
-      <button class="btn" data-act="create">建立家庭（產生 ID）</button>
-    </div>
-    </div>
-    <button class="btn danger" data-act="logout">登出</button>
-    <button class="btn" id="close">完成</button>
+    <div class="row"><button class="btn danger" data-act="logout">登出</button><button class="btn" id="close">完成</button></div>
   </div>
   <p id="note" role="alert"></p>
 </dialog>

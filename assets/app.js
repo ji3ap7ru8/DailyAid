@@ -26,6 +26,7 @@ import { firebaseConfig } from "./firebase-config.js";
   const render = () => {
     $("auth").hidden = !!user;
     $("account").hidden = !user;
+    sheet.classList.toggle("signed", !!user);
     if (!user) return;
     $("who").textContent = user.email;
     $("name").value = profile.displayName || "";
@@ -34,6 +35,14 @@ import { firebaseConfig } from "./firebase-config.js";
     $("noFamily").hidden = has;
     $("famId").textContent = profile.familyId || "";
   };
+  const pickFamily = (choice) => {
+    document.querySelectorAll("[data-fam]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.fam === choice));
+    document.querySelectorAll("[data-panel]").forEach((p) => { p.hidden = p.dataset.panel !== choice; });
+    say("");
+  };
+  document.querySelectorAll("[data-fam]").forEach((b) => b.addEventListener("click", () => pickFamily(b.dataset.fam)));
+  // 每次關閉視窗後，家庭選項回到未選擇
+  sheet.addEventListener("close", () => pickFamily(""));
   const setMode = (m) => {
     mode = m;
     const reg = m === "register";
@@ -182,7 +191,7 @@ import { firebaseConfig } from "./firebase-config.js";
         if (!(await F.getDoc(famRef(id))).exists()) throw new Error("找不到此家庭 ID。");
         await setFamily(id, "member");
       },
-      leave: () => setFamily("", ""),
+      leave: async () => { await setFamily("", ""); pickFamily(""); },
     };
 
     await new Promise((ready) => A.onAuthStateChanged(auth, (u) => {
