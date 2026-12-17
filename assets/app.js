@@ -1,4 +1,4 @@
-import { firebaseConfig, DOMAIN } from "./firebase-config.js";
+import { firebaseConfig } from "./firebase-config.js";
 
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -9,16 +9,26 @@ import { firebaseConfig, DOMAIN } from "./firebase-config.js";
   const open = () => {
     if (!sheet.open) { say(""); sheet.showModal(); }
   };
+  let profile = {};
   const render = () => {
     $("auth").hidden = !!user;
     $("account").hidden = !user;
-    $("who").textContent = user ? user.email.split("@")[0] : "";
+    if (!user) return;
+    $("who").textContent = user.email;
+    $("name").value = profile.displayName || "";
+    const has = !!profile.familyId;
+    $("hasFamily").hidden = !has;
+    $("noFamily").hidden = has;
+    $("famInfo").textContent = has ? `${profile.familyName || "我的家庭"}（${profile.familyRole === "owner" ? "建立者" : "成員"}）` : "";
+    $("famId").textContent = profile.familyId || "";
   };
   const setMode = (m) => {
     mode = m;
     const reg = m === "register";
     document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === m));
     $("pass2").hidden = !reg;
+    $("nick").hidden = !reg;
+    $("forgot").hidden = reg;
     $("pass").autocomplete = reg ? "new-password" : "current-password";
     $("submit").textContent = reg ? "建立帳號" : "登入";
     say("");
@@ -39,27 +49,47 @@ import { firebaseConfig, DOMAIN } from "./firebase-config.js";
     "auth/too-many-requests": "嘗試次數過多，請稍後再試。",
     "auth/network-request-failed": "網路連線失敗，請檢查網路。",
     "auth/operation-not-allowed": "尚未啟用帳號密碼登入。",
+    "auth/invalid-email": "電子郵件格式不正確。",
+    "permission-denied": "沒有權限，請檢查 Firestore 規則。",
     "auth/weak-password": "密碼強度不足。",
   };
 
   $("auth").addEventListener("submit", async (e) => {
     e.preventDefault();
     if (busy) return;
-    const name = $("user").value.trim().toLowerCase(), pw = $("pass").value;
-    if (!/^[a-z0-9_]{4,20}$/.test(name)) return say("帳號需為 4–20 個英文字母、數字或底線。");
+    const mail = $("user").value.trim(), pw = $("pass").value;
+    if (!mail) return say("請輸入電子郵件。");
     if (pw.length < 6) return say("密碼至少需要 6 個字元。");
     if (mode === "register" && pw !== $("pass2").value) return say("兩次輸入的密碼不一致。");
     if (!api) return say("登入服務尚未連線，請確認網路與 Firebase 設定後重新整理。");
     busy = true; $("submit").disabled = true; say("處理中…");
     try {
-      await api[mode](`${name}@${DOMAIN}`, pw);
+      await api[mode](mail, pw, $("nick").value.trim());
+      say("");
     } catch (err) {
       say(ERRORS[err.code] || "操作失敗，請稍後再試。");
     }
     busy = false; $("submit").disabled = false;
   });
 
-  $("logout").addEventListener("click", () => api.logout().catch(() => say("登出失敗，請再試一次。")));
+  const run = async (task, done) => {
+    if (busy || !api) return;
+    busy = true; say("處理中…");
+    try { await task(); say(done || ""); }
+    catch (err) { say(ERRORS[err.code] || err.message || "操作失敗，請稍後再試。"); }
+    busy = false;
+  };
+  document.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => {
+    const act = b.dataset.act;
+    if (act === "leave" && !confirm("確定要退出家庭嗎？")) return;
+    if (act === "logout" && !confirm("確定要登出嗎？")) return;
+    run(() => api[act](), { rename: "暱稱已更新。", copy: "已複製家庭 ID。" }[act]);
+  }));
+  $("forgot").addEventListener("click", () => {
+    const mail = $("user").value.trim();
+    if (!mail) return say("請先輸入電子郵件。");
+    run(() => api.reset(mail), "若此信箱已註冊，重設信將寄達。");
+  });
 
   async function connect() {
     const V = "https://www.gstatic.com/firebasejs/10.12.2";
@@ -68,35 +98,72 @@ import { firebaseConfig, DOMAIN } from "./firebase-config.js";
     const app = initializeApp(firebaseConfig);
     const auth = A.getAuth(app), db = F.getFirestore(app);
 
-    // Firestore 只存帳號資料；密碼由 Firebase Authentication 加密保管
-    const saveProfile = async (u) => {
-      const ref = F.doc(db, "users", u.uid);
-      if (!(await F.getDoc(ref)).exists()) {
-        await F.setDoc(ref, { username: u.email.split("@")[0], createdAt: F.serverTimestamp() });
+    // 資料格式與 Android 版一致：users/{uid}、families/{家庭ID}
+    const userRef = () => F.doc(db, "users", auth.currentUser.uid);
+    const famRef = (id) => F.doc(db, "families", id);
+    const save = (data) => F.setDoc(userRef(), data, { merge: true });
+
+    const refresh = async () => {
+      const u = auth.currentUser;
+      if (!u) return;
+      const snap = await F.getDoc(userRef());
+      const data = snap.data() || {};
+      if (!snap.exists()) {
+        await save({ email: u.email, familyId: "", familyRole: "", ...(u.displayName && { displayName: u.displayName }) });
       }
+      let familyName = "";
+      if (data.familyId) familyName = (await F.getDoc(famRef(data.familyId))).data()?.familyName || "";
+      profile = { ...data, displayName: u.displayName || data.displayName || "", familyName };
+      render();
+    };
+
+    const setName = async (displayName) => {
+      await A.updateProfile(auth.currentUser, { displayName });
+      await save({ displayName, email: auth.currentUser.email });
+    };
+    const setFamily = async (familyId, familyRole) => {
+      await save({ familyId, familyRole, email: auth.currentUser.email });
+      await refresh();
     };
 
     api = {
       login: (m, p) => A.signInWithEmailAndPassword(auth, m, p),
-      register: (m, p) => A.createUserWithEmailAndPassword(auth, m, p),
+      register: async (m, p, nick) => {
+        await A.createUserWithEmailAndPassword(auth, m, p);
+        if (nick) await setName(nick);
+        await refresh();
+      },
+      reset: (m) => A.sendPasswordResetEmail(auth, m),
       logout: () => A.signOut(auth),
+      rename: async () => { await setName($("name").value.trim()); await refresh(); },
+      copy: () => navigator.clipboard.writeText(profile.familyId),
+      create: async () => {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        const id = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => chars[n % 32]).join("");
+        await F.setDoc(famRef(id), { familyName: $("famName").value.trim() || "我的家庭", ownerUid: auth.currentUser.uid, createdAt: Date.now() });
+        await setFamily(id, "owner");
+      },
+      join: async () => {
+        const id = $("joinId").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+        if (id.length < 16) throw new Error("家庭 ID 格式不正確，請確認是否完整貼上。");
+        if (!(await F.getDoc(famRef(id))).exists()) throw new Error("找不到此家庭 ID。");
+        await setFamily(id, "member");
+      },
+      leave: () => setFamily("", ""),
     };
 
     await new Promise((ready) => A.onAuthStateChanged(auth, (u) => {
       user = u;
+      profile = {};
       render();
       if (u) {
         $("auth").reset(); setMode("login");
         if (sheet.open) sheet.close();
-        saveProfile(u).catch((err) => console.error("帳號資料寫入失敗", err));
+        refresh().catch((err) => say(ERRORS[err.code] || "帳號資料讀取失敗。"));
       } else open();
       ready();
     }));
   }
-
-  // 大標題捲動後收合到導覽列
-  scroll.addEventListener("scroll", () => $("nav").classList.toggle("show", scroll.scrollTop > 40), { passive: true });
-  $("tabApps").addEventListener("click", () => scroll.scrollTo({ top: 0, behavior: "smooth" }));
 
   const hideSplash = () => {
     $("splash").classList.add("hide");

@@ -6,5 +6,3 @@ export const firebaseConfig = {
   messagingSenderId: "386969182966",
   appId: "1:386969182966:web:8b2bcc2c4bb92f663082d7",
 };
-// 帳號會轉成「帳號@此網域」交給 Firebase 驗證，上線後請勿更改
-export const DOMAIN = "dailyaid.local";

@@ -52,3 +52,7 @@ h1{font-size:34px;font-weight:700;letter-spacing:.01em}
 .fields input:focus-visible{outline:2px solid var(--tint);outline-offset:-2px}
 .btn.danger{color:#FF3B30;margin-top:28px}
 .btn:disabled{opacity:.5}
+#sheet h3{margin:28px 0 4px;font-size:20px}
+#account .fields{margin-top:16px}
+#famId{display:block;margin-top:8px;font-size:15px;word-break:break-all;-webkit-user-select:all;user-select:all}
+.btn.link{background:none;font-weight:400;font-size:15px}
