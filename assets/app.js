@@ -4,22 +4,28 @@ import { firebaseConfig } from "./firebase-config.js";
   const $ = (id) => document.getElementById(id);
   const sheet = $("sheet"), scroll = $("scroll"), note = $("note");
 
+  // 之後新增功能：在此加入 { name: "名稱", icon: "assets/xxx.png", url: "apps/xxx/" }
+  const APPS = [];
+  $("appGrid").append(...APPS.map(({ name, icon, url }) => {
+    const li = document.createElement("li"), a = document.createElement("a"), img = new Image(), label = document.createElement("span");
+    a.href = url;
+    img.src = icon;
+    img.alt = "";
+    label.textContent = name;
+    a.append(img, label);
+    li.append(a);
+    return li;
+  }));
+
   let user = null, mode = "login", api = null, busy = false;
   const say = (t) => { note.textContent = t; };
   const open = () => {
     if (!sheet.open) { say(""); sheet.showModal(); }
   };
   let profile = {};
-  const greet = () => {
-    const hr = new Date().getHours();
-    const hi = hr >= 5 && hr < 11 ? "早安" : hr >= 11 && hr < 18 ? "午安" : "晚安";
-    $("hello").textContent = profile.displayName ? `${hi}，${profile.displayName}` : hi;
-    $("today").textContent = new Date().toLocaleDateString("zh-TW", { month: "long", day: "numeric", weekday: "long" });
-  };
   const render = () => {
     $("auth").hidden = !!user;
     $("account").hidden = !user;
-    greet();
     if (!user) return;
     $("who").textContent = user.email;
     $("name").value = profile.displayName || "";
