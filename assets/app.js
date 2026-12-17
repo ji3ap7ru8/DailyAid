@@ -10,9 +10,16 @@ import { firebaseConfig } from "./firebase-config.js";
     if (!sheet.open) { say(""); sheet.showModal(); }
   };
   let profile = {};
+  const greet = () => {
+    const hr = new Date().getHours();
+    const hi = hr >= 5 && hr < 11 ? "早安" : hr >= 11 && hr < 18 ? "午安" : "晚安";
+    $("hello").textContent = profile.displayName ? `${hi}，${profile.displayName}` : hi;
+    $("today").textContent = new Date().toLocaleDateString("zh-TW", { month: "long", day: "numeric", weekday: "long" });
+  };
   const render = () => {
     $("auth").hidden = !!user;
     $("account").hidden = !user;
+    greet();
     if (!user) return;
     $("who").textContent = user.email;
     $("name").value = profile.displayName || "";
