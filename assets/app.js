@@ -71,7 +71,10 @@ import { firebaseConfig } from "./firebase-config.js";
     if (!api) return say("登入服務尚未連線，請確認網路與 Firebase 設定後重新整理。");
     busy = true; $("submit").disabled = true; say("處理中…");
     try {
+      const keep = $("remember").checked;
+      await api.persist(keep);
       await api[mode](mail, pw, $("nick").value.trim());
+      remember(mail, pw, keep);
       say("");
     } catch (err) {
       say(ERRORS[err.code] || "操作失敗，請稍後再試。");
@@ -97,6 +100,16 @@ import { firebaseConfig } from "./firebase-config.js";
     if (!mail) return say("請先輸入電子郵件。");
     run(() => api.reset(mail), "若此信箱已註冊，重設信將寄達。");
   });
+
+  // 只記住 Email；密碼交給瀏覽器／iCloud 鑰匙圈保管
+  const KEY = "dailyaid.email";
+  function remember(mail, pw, keep) {
+    try { keep ? localStorage.setItem(KEY, mail) : localStorage.removeItem(KEY); } catch {}
+    if (keep && window.PasswordCredential) {
+      navigator.credentials.store(new PasswordCredential({ id: mail, password: pw })).catch(() => {});
+    }
+  }
+  try { $("user").value = localStorage.getItem(KEY) || ""; } catch {}
 
   async function connect() {
     const V = "https://www.gstatic.com/firebasejs/10.12.2";
@@ -134,6 +147,7 @@ import { firebaseConfig } from "./firebase-config.js";
     };
 
     api = {
+      persist: (keep) => A.setPersistence(auth, keep ? A.browserLocalPersistence : A.browserSessionPersistence),
       login: (m, p) => A.signInWithEmailAndPassword(auth, m, p),
       register: async (m, p, nick) => {
         await A.createUserWithEmailAndPassword(auth, m, p);
@@ -141,7 +155,10 @@ import { firebaseConfig } from "./firebase-config.js";
         await refresh();
       },
       reset: (m) => A.sendPasswordResetEmail(auth, m),
-      logout: () => A.signOut(auth),
+      logout: async () => {
+        await A.signOut(auth);
+        $("pass").value = $("pass2").value = "";
+      },
       rename: async () => { await setName($("name").value.trim()); await refresh(); },
       copy: () => navigator.clipboard.writeText(profile.familyId),
       create: async () => {
@@ -164,7 +181,7 @@ import { firebaseConfig } from "./firebase-config.js";
       profile = {};
       render();
       if (u) {
-        $("auth").reset(); setMode("login");
+        setMode("login");
         if (sheet.open) sheet.close();
         refresh().catch((err) => say(ERRORS[err.code] || "帳號資料讀取失敗。"));
       } else open();

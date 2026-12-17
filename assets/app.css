@@ -84,3 +84,6 @@ h1{font-size:34px;font-weight:800}
   .btn:hover{filter:brightness(1.06)}
 }
 @media (prefers-reduced-motion:reduce){#sheet[open]{animation:none!important}.spinner{animation-duration:2s}}
+.remember{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px;font-size:15px}
+.remember input{width:20px;height:20px;accent-color:var(--tint)}
+.remember+.btn.primary{margin-top:4px}
