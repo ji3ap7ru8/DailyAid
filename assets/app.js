@@ -32,7 +32,6 @@ import { firebaseConfig } from "./firebase-config.js";
     const has = !!profile.familyId;
     $("hasFamily").hidden = !has;
     $("noFamily").hidden = has;
-    $("famInfo").textContent = has ? `${profile.familyName || "我的家庭"}（${profile.familyRole === "owner" ? "建立者" : "成員"}）` : "";
     $("famId").textContent = profile.familyId || "";
   };
   const setMode = (m) => {
@@ -75,6 +74,7 @@ import { firebaseConfig } from "./firebase-config.js";
     if (pw.length < 6) return say("密碼至少需要 6 個字元。");
     if (mode === "register" && pw !== $("pass2").value) return say("兩次輸入的密碼不一致。");
     if (!api) return say("登入服務尚未連線，請確認網路與 Firebase 設定後重新整理。");
+    if (mode === "register" && !$("nick").value.trim()) return say("請輸入暱稱。");
     busy = true; $("submit").disabled = true; say("處理中…");
     try {
       const keep = $("remember").checked;
@@ -137,9 +137,7 @@ import { firebaseConfig } from "./firebase-config.js";
       if (!snap.exists()) {
         await save({ email: u.email, familyId: "", familyRole: "", ...(u.displayName && { displayName: u.displayName }) });
       }
-      let familyName = "";
-      if (data.familyId) familyName = (await F.getDoc(famRef(data.familyId))).data()?.familyName || "";
-      profile = { ...data, displayName: u.displayName || data.displayName || "", familyName };
+      profile = { ...data, displayName: u.displayName || data.displayName || "" };
       render();
     };
 
@@ -165,12 +163,17 @@ import { firebaseConfig } from "./firebase-config.js";
         await A.signOut(auth);
         $("pass").value = $("pass2").value = "";
       },
-      rename: async () => { await setName($("name").value.trim()); await refresh(); },
+      rename: async () => {
+        const name = $("name").value.trim();
+        if (!name) throw new Error("暱稱不能空白。");
+        await setName(name);
+        await refresh();
+      },
       copy: () => navigator.clipboard.writeText(profile.familyId),
       create: async () => {
         const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         const id = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => chars[n % 32]).join("");
-        await F.setDoc(famRef(id), { familyName: $("famName").value.trim() || "我的家庭", ownerUid: auth.currentUser.uid, createdAt: Date.now() });
+        await F.setDoc(famRef(id), { familyName: "我的家庭", ownerUid: auth.currentUser.uid, createdAt: Date.now() });
         await setFamily(id, "owner");
       },
       join: async () => {

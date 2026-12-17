@@ -51,7 +51,7 @@
       <input id="user" type="email" name="email" placeholder="電子郵件" aria-label="電子郵件" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next">
       <input id="pass" name="password" type="password" placeholder="密碼（至少 6 個字元）" aria-label="密碼" autocomplete="current-password" enterkeyhint="go">
       <input id="pass2" type="password" placeholder="再次輸入密碼" aria-label="確認密碼" autocomplete="new-password" enterkeyhint="go" hidden>
-      <input id="nick" placeholder="暱稱（選填）" aria-label="暱稱" maxlength="20" hidden>
+      <input id="nick" placeholder="暱稱（必填）" aria-label="暱稱" required maxlength="20" hidden>
     </div>
     <label class="remember"><input type="checkbox" id="remember" checked>記住我</label>
     <button class="btn primary" id="submit">登入</button>
@@ -64,18 +64,17 @@
     <button class="btn" data-act="rename">儲存暱稱</button>
     </div>
     <div class="card">
-    <h3>家庭群組</h3>
+    <h3>家庭</h3>
     <div id="hasFamily" hidden>
-      <p id="famInfo"></p>
       <code id="famId"></code>
       <button class="btn" data-act="copy">複製家庭 ID</button>
       <button class="btn danger" data-act="leave">退出家庭</button>
     </div>
     <div id="noFamily" hidden>
-      <div class="fields"><input id="famName" placeholder="家庭名稱（例如：王家）" aria-label="家庭名稱" maxlength="30"></div>
-      <button class="btn" data-act="create">建立新家庭</button>
       <div class="fields"><input id="joinId" placeholder="貼上家人提供的家庭 ID" aria-label="家庭 ID" autocapitalize="characters" autocorrect="off" spellcheck="false"></div>
       <button class="btn" data-act="join">加入家庭</button>
+      <p class="or">或</p>
+      <button class="btn" data-act="create">建立家庭（產生 ID）</button>
     </div>
     </div>
     <button class="btn danger" data-act="logout">登出</button>
