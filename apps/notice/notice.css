@@ -239,3 +239,31 @@ label.grow{flex:1;min-height:0;display:flex;flex-direction:column}
   #sideList a.on{color:var(--tint)}
   #sideList{border-color:rgba(160,190,240,.18)}
 }
+
+/* ===== 新增 / 編輯表單：文字再放大 ===== */
+.dlg{height:min(44rem,94vh);height:min(44rem,94dvh)}
+.band h2{font-size:23px}
+.steps div{font-size:13px}
+.sec h4{font-size:19px}
+.opt{font-size:19px}
+.pinrow b{font-size:19px}.pinrow small{font-size:14px}
+.who{font-size:19px}
+.fld{font-size:19px}
+.sub,.g2 label span{font-size:15px}
+.quick button{font-size:17px}.quick span{font-size:15px}
+.acts button{font-size:19px}
+.err{font-size:16px}
+@media (min-width:900px) and (min-height:500px){
+  .dlg{max-width:660px;height:min(48rem,92vh);height:min(48rem,92dvh)}
+  .band h2{font-size:28px}
+  .steps div{font-size:15px}
+  .sec h4{font-size:22px}
+  .opt{font-size:22px}
+  .pinrow b{font-size:22px}.pinrow small{font-size:16px}
+  .who{font-size:22px}
+  .fld{font-size:23px}
+  .sub,.g2 label span{font-size:17px}
+  .quick button{font-size:19px}.quick span{font-size:17px}
+  .acts button{font-size:22px}
+  .err{font-size:18px}
+}

@@ -9,7 +9,7 @@ const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : "");
 const stamp = (d, t, fb) => new Date(`${d}T${t || fb}`);
 const ymd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const hm = (d = new Date()) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-const expired = (n) => n.status === "綁定期限" && n.expireDate && new Date() > stamp(n.expireDate, n.expireTime, "23:59");
+const expired = (n) => n.expireDate && new Date() > stamp(n.expireDate, n.expireTime, "23:59");
 
 const TAGS = ["緊急", "重要", "一般", "其他"];
 const TAG_COLOR = { 一般: "green", 重要: "yellow", 緊急: "red", 其他: "blue" };
@@ -37,7 +37,7 @@ const errText = (e) => (e?.code === "permission-denied" ? "沒有權限，請確
 
 function sorted() {
   const pub = (n) => stamp(n.publishDate, n.publishTime, "00:00");
-  const exp = (n) => (n.status === "永久顯示" || !n.expireDate ? 4102444800000 : stamp(n.expireDate, n.expireTime, "23:59").getTime());
+  const exp = (n) => (!n.expireDate ? 4102444800000 : stamp(n.expireDate, n.expireTime, "23:59").getTime());
   return [...notes].sort((a, b) => {
     const ea = expired(a), eb = expired(b);
     if (ea !== eb) return ea ? 1 : -1; // 過期一律沉底
@@ -92,7 +92,7 @@ function openDetail(id) {
       ${n.content ? `<div class="ruled">${esc(n.content)}</div>` : ""}
       ${link ? `<a class="linkbtn" href="${esc(link)}" target="_blank" rel="noopener">${ic("link")} 開啟附加連結</a>` : ""}
       <div class="meta">
-        <div class="l"><div>${ic("cal")} ${esc(n.publishDate)} ${esc(n.publishTime)}</div><div>${ic("clock")} ${n.status === "永久顯示" ? "永久顯示" : `截止 ${esc(n.expireDate)} ${esc(n.expireTime)}`}</div></div>
+        <div class="l"><div>${ic("cal")} ${esc(n.publishDate)} ${esc(n.publishTime)}</div>${n.expireDate ? `<div>${ic("clock")} 截止 ${esc(n.expireDate)} ${esc(n.expireTime)}</div>` : ""}</div>
         <span class="au">${ic("user")} ${esc(n.author)}</span>
       </div>
     </div>`);
@@ -102,11 +102,11 @@ function openDetail(id) {
 /* ---------------- 管理：新增 / 編輯 / 刪除 ---------------- */
 function openManage() {
   $("layer").querySelectorAll("[data-manage]").forEach((x) => x.remove());
-  const list = sorted();
+  const list = sorted().filter((n) => n.authorUid === uid); // 只看得到、改得了自己發布的
   const m = modal(`
     <div class="sheet mg" style="border-color:#f59e0b">
       <div class="head">
-        <h3>${ic("pin", "fill")} 管理公告 <b>${notes.length} 張</b></h3>
+        <h3>${ic("pin", "fill")} 管理公告 <b>${list.length} 張</b></h3>
         <button type="button" data-close class="x" aria-label="關閉">${ic("x")}</button>
       </div>
       <button type="button" data-new class="newbtn">${ic("plus")} 新增便利貼</button>
@@ -119,14 +119,14 @@ function openManage() {
           </div>
           <button type="button" class="ib ed" data-edit="${esc(n.id)}" aria-label="編輯">${ic("pen")}</button>
           <button type="button" class="ib del" data-del="${esc(n.id)}" aria-label="刪除">${ic("trash")}</button>
-        </div>`).join("") : '<p class="none">目前沒有便利貼</p>'}
+        </div>`).join("") : '<p class="none">你還沒有發布任何便利貼</p>'}
     </div>`);
   m.dataset.manage = "";
   m.querySelector("[data-close]").onclick = () => m.remove();
   m.querySelector("[data-new]").onclick = () => { m.remove(); openForm(); };
   m.addEventListener("click", async (e) => {
     const ed = e.target.closest("[data-edit]");
-    if (ed) { const n = notes.find((x) => x.id === ed.dataset.edit); if (n) { m.remove(); openForm(n); } return; }
+    if (ed) { const n = notes.find((x) => x.id === ed.dataset.edit); if (n && n.authorUid === uid) { m.remove(); openForm(n); } return; }
     const del = e.target.closest("[data-del]");
     if (!del) return;
     if (!del.dataset.sure) { // 3 秒內再按一次才刪除
@@ -145,7 +145,7 @@ function openForm(n = null) {
   const d = n || { tag: "一般", isPinned: false, title: "", content: "", link: "", status: "綁定期限",
     publishDate: ymd(), publishTime: hm(), expireDate: ymd(new Date(Date.now() + 864e5)), expireTime: hm() };
   const author = n?.author || nick;
-  const st = { tag: d.tag, status: d.status === "永久顯示" ? "永久顯示" : "綁定期限", isPinned: !!d.isPinned };
+  const st = { tag: d.tag, isPinned: !!d.isPinned };
 
   const opt = (kind, v) => `<button type="button" role="radio" class="opt" data-opt="${kind}" data-v="${esc(v)}">${ic("check")}<span>${esc(v)}</span></button>`;
   const ov = document.createElement("div");
@@ -172,12 +172,11 @@ function openForm(n = null) {
           </div>
           <div class="pg" data-page="2">
             <section class="sec"><h4>${ic("clock")} 顯示時間</h4>
-              <div class="seg2" role="radiogroup" aria-label="顯示時間">${["綁定期限", "永久顯示"].map((v) => `<button type="button" role="radio" data-opt="status" data-v="${v}">${v}</button>`).join("")}</div>
               <div class="g2">
                 <label><span>發布日期</span><input class="fld" type="date" name="publishDate" value="${esc(d.publishDate)}"></label>
                 <label><span>發布時間</span><input class="fld" type="time" name="publishTime" value="${esc(d.publishTime)}"></label>
               </div>
-              <div class="exp" data-exp>
+              <div class="exp">
                 <div class="g2">
                   <label><span>截止日期</span><input class="fld" type="date" name="expireDate" value="${esc(d.expireDate)}"></label>
                   <label><span>截止時間</span><input class="fld" type="time" name="expireTime" value="${esc(d.expireTime)}"></label>
@@ -224,7 +223,6 @@ function openForm(n = null) {
     });
     pinBtn.disabled = !pinOk;
     pinBtn.setAttribute("aria-checked", st.isPinned);
-    f.querySelector("[data-exp]").hidden = st.status === "永久顯示";
     ["title", "content"].forEach((k) => { f.querySelector(`[data-cnt=${k}]`).textContent = `${el(k).value.length} / ${el(k).maxLength}`; });
     f.querySelectorAll("[data-page]").forEach((p) => p.classList.toggle("on", +p.dataset.page === page));
     f.querySelectorAll("[data-step]").forEach((x) => { const i = +x.dataset.step; x.classList.toggle("on", i === page); x.classList.toggle("done", i < page); });
@@ -244,10 +242,8 @@ function openForm(n = null) {
     }
     if (i === 2) {
       if (!el("publishDate").value) return "請選擇發布日期";
-      if (st.status !== "永久顯示") {
-        if (!el("expireDate").value) return "請選擇截止日期";
-        if (stamp(el("expireDate").value, el("expireTime").value, "23:59") <= stamp(el("publishDate").value, el("publishTime").value, "00:00")) return "截止時間必須晚於發布時間";
-      }
+      if (!el("expireDate").value) return "請選擇截止日期";
+      if (stamp(el("expireDate").value, el("expireTime").value, "23:59") <= stamp(el("publishDate").value, el("publishTime").value, "00:00")) return "截止時間必須晚於發布時間";
     }
     return "";
   };
@@ -297,7 +293,7 @@ function openForm(n = null) {
       id, tag: st.tag, color: TAG_COLOR[st.tag], isPinned: st.isPinned,
       author, authorUid: n?.authorUid || uid,
       title: el("title").value.trim(), content: el("content").value.trim(), link: el("link").value.trim(),
-      status: st.status, publishDate: el("publishDate").value, publishTime: el("publishTime").value,
+      status: "綁定期限", publishDate: el("publishDate").value, publishTime: el("publishTime").value,
       expireDate: el("expireDate").value, expireTime: el("expireTime").value,
       createdAt: n?.createdAt || Date.now(),
     };
