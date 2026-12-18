@@ -24,7 +24,7 @@ const PALETTE = {
 const SORTS = [["pinned", "置頂優先"], ["date", "最新發布"], ["expire", "即將截止"]];
 const style = (n) => { const c = expired(n) ? PALETTE.expired : PALETTE[n.color] || PALETTE.gray; return `background:${c.bg};color:${c.text};border-color:${c.border}`; };
 
-let AU = null, F = null, db = null, auth = null, col = null, unsub = null;
+let famId = "", AU = null, F = null, db = null, auth = null, col = null, unsub = null;
 let notes = [], loaded = false, sortBy = "pinned", nick = "", uid = "", formClose = null;
 
 function toast(msg, ms = 2500) {
@@ -308,6 +308,24 @@ function openForm(n = null) {
   };
 }
 
+/* ---------------- 家庭成員（左側「帳號」底下） ---------------- */
+async function loadMembers() {
+  if (!famId || !F) return;
+  const box = $("members"), list = $("memList");
+  box.hidden = false;
+  try {
+    const snap = await F.getDocs(F.query(F.collection(db, "users"), F.where("familyId", "==", famId)));
+    const rows = snap.docs.map((d) => ({ uid: d.id, ...d.data() }))
+      .map((u) => ({ uid: u.uid, owner: u.familyRole === "owner", name: u.displayName || (u.email || "").split("@")[0] || "家人" }))
+      .sort((a, b) => (b.uid === uid) - (a.uid === uid) || b.owner - a.owner || a.name.localeCompare(b.name, "zh-Hant"));
+    $("memCount").textContent = `${rows.length} 人`;
+    list.innerHTML = rows.map((m) => `<li><span class="mn">${esc(m.name)}${m.uid === uid ? '<em>你</em>' : ""}</span>${m.owner ? '<span class="role">建立者</span>' : ""}</li>`).join("");
+  } catch (err) {
+    $("memCount").textContent = "";
+    list.innerHTML = `<li class="memerr">${err?.code === "permission-denied" ? "無法讀取成員（請先更新 Firestore 規則）" : "成員讀取失敗"}</li>`;
+  }
+}
+
 /* ---------------- 左側欄（電腦版顯示）：展開所有應用程式，點擊即切換 ---------------- */
 const root = new URL("../../", location.href);
 $("sideList").innerHTML = APPS.map(({ name, icon, url }) => {
@@ -324,7 +342,9 @@ const setSection = (openId) => SECS.forEach(([btn, box]) => {
 });
 SECS.forEach(([btn], i) => $(btn).addEventListener("click", () => {
   const isOpen = $(btn).getAttribute("aria-expanded") === "true";
-  setSection(isOpen ? SECS[1 - i][0] : btn);
+  const next = isOpen ? SECS[1 - i][0] : btn;
+  setSection(next);
+  if (next === "secAcct") loadMembers(); // 每次展開帳號都重新讀取成員
 }));
 setSection("secApps");
 $("logoutBtn").addEventListener("click", async () => {
@@ -356,7 +376,8 @@ async function boot() {
   nick = user.displayName || prof.displayName || (user.email || "").split("@")[0] || "家人";
   $("acctWho").innerHTML = `<b>${esc(nick)}</b>${esc(mail)}`;
   $("logoutBtn").disabled = false;
-  const fid = prof.familyId || "";
+  const fid = famId = prof.familyId || "";
+  loadMembers();
   if (!fid) {
     showState("公告欄只能在家庭中使用\n請先回到首頁，點右上角帳號加入或建立家庭。", '<br><a href="../../">回到首頁</a>');
     return;

@@ -208,6 +208,14 @@ label.grow{flex:1;min-height:0;display:flex;flex-direction:column}
   #acctWho b{display:block;color:inherit;font-size:17px;color:#17263F}
   #sideAcct .sub-link,#sideAcct .logout{display:flex;align-items:center;min-height:46px;padding:0 10px;border-radius:10px;font-size:16px;font-weight:600;text-decoration:none;text-align:left;color:#17263F}
   #sideAcct .sub-link:hover{background:var(--fill)}
+  #members{padding:4px 10px 8px}
+  #members h5{margin:6px 0;font-size:14px;font-weight:700;color:#5D6B82}
+  #memList{list-style:none;display:flex;flex-direction:column;gap:4px}
+  #memList li{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:16px;font-weight:600;color:#17263F}
+  #memList .mn{flex:1;min-width:0;overflow-wrap:anywhere}
+  #memList em{margin-left:6px;padding:0 6px;border-radius:6px;background:var(--tint);color:#fff;font-size:12px;font-style:normal;font-weight:800;vertical-align:1px}
+  #memList .role{flex:none;font-size:12px;font-weight:800;color:var(--tint)}
+  #memList .memerr{background:none;padding:4px 0;font-size:13px;color:#C8372D}
   #sideAcct .logout{color:#C8372D;width:100%}
   #sideAcct .logout:hover{background:rgba(200,55,45,.08)}
   #sideAcct .logout:disabled{opacity:.5}
@@ -223,6 +231,10 @@ label.grow{flex:1;min-height:0;display:flex;flex-direction:column}
   #side .item.on,#side .item:hover{color:var(--tint)}
   #sideList a,#sideAcct .sub-link,#acctWho b{color:#F1F5FC}
   #sideAcct .logout{color:#FF8A80}
+  #memList li{color:#F1F5FC}
+  #members h5{color:#A5B2C8}
+  #memList em{color:#0C1422}
+  #memList .memerr{color:#FF8A80}
   #acctWho{color:#A5B2C8}
   #sideList a.on{color:var(--tint)}
   #sideList{border-color:rgba(160,190,240,.18)}
