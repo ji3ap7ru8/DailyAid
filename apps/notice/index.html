@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="公告欄">
+<meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#fef3c7">
 <title>公告欄 · 生活小幫手</title>
 <link rel="apple-touch-icon" href="../../assets/icon-180.png">
@@ -16,13 +17,18 @@
 <div id="page">
   <nav id="side" aria-label="主選單">
     <a class="brand" href="../../"><img src="../../assets/icon-192.png" alt="" width="40" height="40">生活小幫手</a>
-    <button type="button" id="sideApps" class="item on" aria-expanded="true" aria-controls="sideList"><svg class="ic"><use href="#i-grid"/></svg><span>應用程式</span><svg class="ic chev"><use href="#i-chev-d"/></svg></button>
+    <button type="button" id="secApps" class="item on" aria-expanded="true" aria-controls="sideList"><svg class="ic"><use href="#i-grid"/></svg><span>應用程式</span><svg class="ic chev"><use href="#i-chev-d"/></svg></button>
     <ul id="sideList"></ul>
-    <a class="item" href="../../#account"><svg class="ic fill"><use href="#i-person"/></svg><span>帳號</span></a>
+    <button type="button" id="secAcct" class="item" aria-expanded="false" aria-controls="sideAcct"><svg class="ic fill"><use href="#i-person"/></svg><span>帳號</span><svg class="ic chev"><use href="#i-chev-d"/></svg></button>
+    <div id="sideAcct" hidden>
+      <p id="acctWho"></p>
+      <a class="sub-link" href="../../#account">帳號設定</a>
+      <button type="button" id="logoutBtn" class="logout" disabled>登出</button>
+    </div>
   </nav>
   <div id="col">
   <header id="bar">
-    <a class="back" href="../../" aria-label="回到應用程式"><svg class="ic"><use href="#i-chev-l"/></svg></a>
+    <a class="back" href="../../" aria-label="回到應用程式"><svg class="ic"><use href="#i-chev-l"/></svg><span>返回</span></a>
     <h1><svg class="ic fill pin"><use href="#i-pin"/></svg>公告欄</h1>
     <button id="manageBtn" type="button" hidden>管理</button>
   </header>

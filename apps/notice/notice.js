@@ -24,7 +24,7 @@ const PALETTE = {
 const SORTS = [["pinned", "置頂優先"], ["date", "最新發布"], ["expire", "即將截止"]];
 const style = (n) => { const c = expired(n) ? PALETTE.expired : PALETTE[n.color] || PALETTE.gray; return `background:${c.bg};color:${c.text};border-color:${c.border}`; };
 
-let F = null, db = null, auth = null, col = null, unsub = null;
+let AU = null, F = null, db = null, auth = null, col = null, unsub = null;
 let notes = [], loaded = false, sortBy = "pinned", nick = "", uid = "", formClose = null;
 
 function toast(msg, ms = 2500) {
@@ -168,7 +168,7 @@ function openForm(n = null) {
           <div class="pg fill" data-page="1">
             <label><span class="sub"><span>標題</span><span data-cnt="title"></span></span><input class="fld" name="title" value="${esc(d.title)}" maxlength="30" placeholder="例如：週六回阿嬤家"></label>
             <label class="grow"><span class="sub"><span>內容</span><span data-cnt="content"></span></span><textarea class="fld" name="content" maxlength="300" placeholder="想跟家人說的話…">${esc(d.content)}</textarea></label>
-            <label><span class="sub"><span>附加連結（選填）</span></span><span class="lnk">${ic("link")}<input class="fld" name="link" type="url" inputmode="url" value="${esc(d.link)}" placeholder="https://..."></span></label>
+            <label><span class="sub"><span>附加連結（選填）</span></span><span class="lnk">${ic("link")}<input class="fld" name="link" type="url" inputmode="url" autocapitalize="none" autocorrect="off" spellcheck="false" value="${esc(d.link)}" placeholder="https://..."></span></label>
           </div>
           <div class="pg" data-page="2">
             <section class="sec"><h4>${ic("clock")} 顯示時間</h4>
@@ -314,10 +314,22 @@ $("sideList").innerHTML = APPS.map(({ name, icon, url }) => {
   const href = new URL(url, root), here = href.pathname === location.pathname;
   return `<li><a href="${esc(href.href)}"${here ? ' aria-current="page" class="on"' : ""}><img src="${esc(new URL(icon, root).href)}" alt="" width="28" height="28">${esc(name)}</a></li>`;
 }).join("");
-$("sideApps").addEventListener("click", (e) => {
-  const open = e.currentTarget.getAttribute("aria-expanded") !== "true";
-  e.currentTarget.setAttribute("aria-expanded", open);
-  $("sideList").hidden = !open;
+// 左側欄「應用程式」與「帳號」：點哪個就展開哪個；把展開中的收合時，另一個自動展開
+const SECS = [["secApps", "sideList"], ["secAcct", "sideAcct"]];
+const setSection = (openId) => SECS.forEach(([btn, box]) => {
+  const on = btn === openId;
+  $(btn).setAttribute("aria-expanded", on);
+  $(btn).classList.toggle("on", on);
+  $(box).hidden = !on;
+});
+SECS.forEach(([btn], i) => $(btn).addEventListener("click", () => {
+  const isOpen = $(btn).getAttribute("aria-expanded") === "true";
+  setSection(isOpen ? SECS[1 - i][0] : btn);
+}));
+setSection("secApps");
+$("logoutBtn").addEventListener("click", async () => {
+  if (!AU || !confirm("確定要登出嗎？")) return;
+  try { await AU.signOut(auth); location.replace("../../"); } catch (err) { toast(errText(err)); }
 });
 
 /* ---------------- 啟動 ---------------- */
@@ -330,7 +342,7 @@ function showState(msg, action = "") {
 async function boot() {
   const V = "https://www.gstatic.com/firebasejs/10.12.2";
   const [{ initializeApp }, A, Fs] = await Promise.all(["app", "auth", "firestore"].map((n) => import(`${V}/firebase-${n}.js`)));
-  F = Fs;
+  F = Fs; AU = A;
   const app = initializeApp(firebaseConfig);
   auth = A.getAuth(app); db = F.getFirestore(app);
 
@@ -340,7 +352,10 @@ async function boot() {
 
   const snap = await F.getDoc(F.doc(db, "users", uid));
   const prof = snap.data() || {};
+  const mail = user.email || "";
   nick = user.displayName || prof.displayName || (user.email || "").split("@")[0] || "家人";
+  $("acctWho").innerHTML = `<b>${esc(nick)}</b>${esc(mail)}`;
+  $("logoutBtn").disabled = false;
   const fid = prof.familyId || "";
   if (!fid) {
     showState("公告欄只能在家庭中使用\n請先回到首頁，點右上角帳號加入或建立家庭。", '<br><a href="../../">回到首頁</a>');
