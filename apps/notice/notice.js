@@ -1,4 +1,5 @@
 import { firebaseConfig } from "../../assets/firebase-config.js";
+import { APPS } from "../../assets/apps.js";
 
 // 公告欄：資料存在 families/{家庭ID}/notices/{公告ID}，只有已加入該家庭的成員能讀寫；筆數沒有上限。
 const $ = (id) => document.getElementById(id);
@@ -306,6 +307,18 @@ function openForm(n = null) {
     catch (err) { btn.disabled = false; showErr(errText(err)); }
   };
 }
+
+/* ---------------- 左側欄（電腦版顯示）：展開所有應用程式，點擊即切換 ---------------- */
+const root = new URL("../../", location.href);
+$("sideList").innerHTML = APPS.map(({ name, icon, url }) => {
+  const href = new URL(url, root), here = href.pathname === location.pathname;
+  return `<li><a href="${esc(href.href)}"${here ? ' aria-current="page" class="on"' : ""}><img src="${esc(new URL(icon, root).href)}" alt="" width="28" height="28">${esc(name)}</a></li>`;
+}).join("");
+$("sideApps").addEventListener("click", (e) => {
+  const open = e.currentTarget.getAttribute("aria-expanded") !== "true";
+  e.currentTarget.setAttribute("aria-expanded", open);
+  $("sideList").hidden = !open;
+});
 
 /* ---------------- 啟動 ---------------- */
 function showState(msg, action = "") {

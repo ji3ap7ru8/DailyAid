@@ -1,11 +1,10 @@
 import { firebaseConfig } from "./firebase-config.js";
+import { APPS } from "./apps.js";
 
 (() => {
   const $ = (id) => document.getElementById(id);
   const sheet = $("sheet"), scroll = $("scroll"), note = $("note");
 
-  // 之後新增功能：在此加入 { name: "名稱", icon: "assets/xxx.png", url: "apps/xxx/" }
-  const APPS = [{ name: "公告欄", icon: "assets/icon-notice.svg", url: "apps/notice/" }];
   $("appGrid").append(...APPS.map(({ name, icon, url }) => {
     const li = document.createElement("li"), a = document.createElement("a"), img = new Image(), label = document.createElement("span");
     a.href = url;
@@ -214,5 +213,5 @@ import { firebaseConfig } from "./firebase-config.js";
   const timeout = new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 8000));
   Promise.race([connect(), timeout])
     .catch((err) => { console.error(err); if (!user) { open(); say("無法連線到登入服務。"); } })
-    .finally(hideSplash);
+    .finally(() => { hideSplash(); if (location.hash === "#account" && user) open(); }); // 從應用程式頁左側「帳號」進來
 })();
