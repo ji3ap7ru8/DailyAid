@@ -168,16 +168,9 @@ export default {
   unit: "張",
   norm: (c) => Object.assign({}, c, { kind: normKind(c.kind) }),
   sub: (c) => c.kind,
-  empty: "還沒有圖卡\n點右上角「管理」→「新增圖卡」",
-  tile(k, p) {
-    if (p.mode === "list") {
-      return `<button type="button" data-open="${esc(k.id)}" class="tile row">
-        <span class="ibox">${iconHtml(k)}</span>
-        <span class="tx"><span class="nm">${esc(k.name)}</span><span class="kd">${esc(k.kind)}</span></span>
-        ${ic("chev-r", "chev")}
-      </button>`;
-    }
-    return `<button type="button" data-open="${esc(k.id)}" class="tile">
+  empty: "還沒有圖卡",
+  tile(k, p, key) {
+    return `<button type="button" data-open="${esc(key || k.id)}" class="tile">
       <span class="ibox">${iconHtml(k)}</span>
       <span class="nm">${esc(k.name)}</span>
       <span class="kd">${esc(k.kind)}</span>

@@ -4,19 +4,20 @@ import { $, esc, ic, toast, modal, fixImgs } from "./util.js";
 import cards from "./cards.js";
 import menus from "./menus.js";
 
-// 生活卡（圖卡＋菜單）：資料存在 families/{家庭ID}/cards、families/{家庭ID}/menus，
+// 生活卡（圖卡＋菜單合併顯示）：資料存在 families/{家庭ID}/cards、families/{家庭ID}/menus，
 // 只有已加入該家庭的成員能讀寫；未綁定家庭 ID 不能使用。
 const SECTIONS = { cards, menus };
-const VIEW_OK = { mode: ["card", "list"], size: ["l", "m", "s"], cols: [2, 3] };
-const DEF = { mode: "card", size: "m", cols: 2, sort: "default" };
+const VIEW_OK = { size: ["l", "m", "s"], cols: [2, 3] };
+const DEF = { size: "m", cols: 2, sort: "default" };
 const SORTS = [["default", "預設"], ["name", "名稱"], ["custom", "自訂"]];
 const PKEY = "lifecard.prefs";
 
 let F = null, AU = null, db = null, auth = null;
 let famId = "", uid = "", nick = "";
-let tab = "cards";
 const data = { cards: [], menus: [] };
 const loaded = { cards: false, menus: false };
+const T = Object.keys(SECTIONS);
+const allLoaded = () => T.every((t) => loaded[t]);
 const unsubs = [];
 let local = { cards: {}, menus: {} };                          // 這台裝置上使用者自己選的瀏覽方式 / 排序
 const server = { cards: { order: [] }, menus: { order: [] } }; // 伺服器 default/default 的預設值（有就套用）
@@ -28,10 +29,11 @@ const errText = (e) => (e && e.code === "permission-denied" ? "沒有權限，�
 /* ---------------- 偏好（瀏覽方式 / 排序） ---------------- */
 try { const raw = JSON.parse(localStorage.getItem(PKEY) || "{}"); if (isObj(raw)) local = { cards: isObj(raw.cards) ? raw.cards : {}, menus: isObj(raw.menus) ? raw.menus : {} }; } catch (e) { /* 無痕模式讀不到就用預設 */ }
 const savePrefs = () => { try { localStorage.setItem(PKEY, JSON.stringify(local)); } catch (e) { /* ignore */ } };
-function pref(t) {
+function pref() {
+  const t = "cards";
   const p = Object.assign({}, DEF, server[t].view || {}, local[t] || {});
   Object.keys(VIEW_OK).forEach((k) => { if (VIEW_OK[k].indexOf(p[k]) < 0) p[k] = DEF[k]; });
-  if (!SORTS.some((s) => s[0] === p.sort) || (p.sort === "custom" && !server[t].order.length)) p.sort = "default";
+  if (!SORTS.some((s) => s[0] === p.sort) || (p.sort === "custom" && !customOrder().length)) p.sort = "default";
   return p;
 }
 function applyServer(t, s) {
@@ -43,96 +45,89 @@ function applyServer(t, s) {
   server[t].order = (Array.isArray(s.order) ? s.order : []).filter((id, i, a) => typeof id === "string" && id && a.indexOf(id) === i);
 }
 
+const customOrder = () => server.cards.order.concat(server.menus.order);
+
 let collator = null;
 const byName = (a, b) => {
   if (!collator) { try { collator = new Intl.Collator("zh-Hant-TW-u-co-stroke"); } catch (e) { collator = new Intl.Collator("zh-Hant"); } }
   return collator.compare(a.name || "", b.name || "");
 };
-function sorted(t) {
-  const sec = SECTIONS[t];
-  const base = data[t].map((x, i) => ({ x, i }));
-  const sort = pref(t).sort;
+function sorted() {
+  const base = [];
+  T.forEach((t) => data[t].forEach((x) => base.push({ x: Object.assign({}, SECTIONS[t].norm(x), { _t: t }) })));
+  base.sort((a, b) => (a.x.createdAt || 0) - (b.x.createdAt || 0));
+  base.forEach((o, i) => { o.i = i; });
+  const sort = pref().sort;
   if (sort === "name") base.sort((a, b) => byName(a.x, b.x) || a.i - b.i);
   else if (sort === "custom") {
-    const rank = {}; server[t].order.forEach((id, i) => { rank[id] = i; });
+    const rank = {}; customOrder().forEach((id, i) => { if (rank[id] === undefined) rank[id] = i; });
     const r = (o) => (rank[o.x.id] === undefined ? 1e9 : rank[o.x.id]);
     base.sort((a, b) => r(a) - r(b) || a.i - b.i);
   }
-  return base.map((o) => sec.norm(o.x));
+  return base.map((o) => o.x);
 }
+const keyOf = (x) => `${x._t}:${x.id}`;
 
 /* ---------------- 主畫面 ---------------- */
 function render() {
-  const sec = SECTIONS[tab], p = pref(tab), list = sorted(tab);
-  document.body.setAttribute("data-tab", tab);
-  $("menuHead").hidden = tab !== "menus";
-  Object.keys(SECTIONS).forEach((t) => {
-    const b = document.querySelector(`#tabs [data-tab="${t}"]`);
-    b.setAttribute("aria-selected", t === tab ? "true" : "false");
-    b.textContent = `${SECTIONS[t].label} ${data[t].length}`;
-  });
-  $("count").textContent = `${list.length} ${sec.unit}`;
-  $("sorts").innerHTML = SORTS.filter((s) => s[0] !== "custom" || server[tab].order.length)
+  const p = pref(), list = sorted();
+  $("count").textContent = `${list.length} 張`;
+  $("sorts").innerHTML = SORTS.filter((s) => s[0] !== "custom" || customOrder().length)
     .map((s) => `<button type="button" data-sort="${s[0]}" aria-pressed="${p.sort === s[0]}">${s[1]}</button>`).join("");
-  document.querySelectorAll("#vtog [data-mode]").forEach((b) => b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === p.mode)));
   const box = $("items");
-  box.className = `${p.mode === "list" ? "list" : "c" + p.cols} sz-${p.size}`;
+  box.className = `c${p.cols} sz-${p.size}`;
   box.innerHTML = list.length
-    ? list.map((x) => sec.tile(x, p)).join("")
-    : `<div class="empty">${loaded[tab] ? esc(sec.empty) : "載入中…"}</div>`;
+    ? list.map((x) => SECTIONS[x._t].tile(x, p, keyOf(x))).join("")
+    : `<div class="empty">${allLoaded() ? "還沒有生活卡\n點右上角「管理」新增" : "載入中…"}</div>`;
   fixImgs(box);
 }
 function refreshViews() {
   render();
   if ($("layer").querySelector("[data-manage]")) openManage();
 }
-function setTab(t) {
-  if (!SECTIONS[t] || t === tab) return;
-  tab = t;
-  try { history.replaceState(null, "", "#" + t); } catch (e) { /* ignore */ }
-  render();
-  if ($("layer").querySelector("[data-manage]")) openManage();
-  $("main").scrollTop = 0;
-}
 
-const api = {
+const mkApi = (t) => ({
   errText,
   save: async (rec) => {
-    const col = colOf(tab);
+    const col = colOf(t);
     const r = Object.assign({}, rec);
     if (!r.id) r.id = F.doc(col).id;
     if (!r.createdAt) r.createdAt = Date.now();
     await F.setDoc(F.doc(col, r.id), r);
   },
-};
+});
+const splitKey = (k) => { const i = k.indexOf(":"); return [k.slice(0, i), k.slice(i + 1)]; };
 
-/* ---------------- 管理：新增 / 編輯 / 刪除 / 匯入舊資料 ---------------- */
+/* ---------------- 管理：新增 / 編輯 / 刪除 ---------------- */
 function openManage() {
   $("layer").querySelectorAll("[data-manage]").forEach((x) => x.remove());
-  const sec = SECTIONS[tab], list = sorted(tab);
+  const list = sorted();
   const m = modal(`
     <div class="mgr">
       <div class="head">
-        <h3>${esc(sec.label)}管理 <b>${list.length} ${sec.unit}</b></h3>
+        <h3>生活卡管理 <b>${list.length} 張</b></h3>
         <button type="button" data-close class="x" aria-label="關閉">${ic("x")}</button>
       </div>
-      <button type="button" data-new class="newbtn">${ic("plus")} 新增${esc(sec.label)}</button>
+      <div class="newrow">
+        <button type="button" data-new="cards" class="newbtn">${ic("plus")} 新增圖卡</button>
+        <button type="button" data-new="menus" class="newbtn">${ic("plus")} 新增菜單</button>
+      </div>
       ${list.length ? list.map((n) => `
         <div class="mrow">
-          <div class="tx"><div class="tt">${esc(n.name || "（未命名）")}</div><div class="by">${esc(sec.sub(n))}</div></div>
-          <button type="button" class="ib ed" data-edit="${esc(n.id)}" aria-label="編輯">${ic("pen")}</button>
-          <button type="button" class="ib del" data-del="${esc(n.id)}" aria-label="刪除">${ic("trash")}</button>
-        </div>`).join("") : `<p class="none">還沒有${esc(sec.label)}</p>`}
-      <button type="button" data-import class="impbtn">${ic("down")} 從舊版 OurHome 匯入圖卡與菜單</button>
+          <div class="tx"><div class="tt">${esc(n.name || "（未命名）")}</div><div class="by">${esc(SECTIONS[n._t].label)}・${esc(SECTIONS[n._t].sub(n))}</div></div>
+          <button type="button" class="ib ed" data-edit="${esc(keyOf(n))}" aria-label="編輯">${ic("pen")}</button>
+          <button type="button" class="ib del" data-del="${esc(keyOf(n))}" aria-label="刪除">${ic("trash")}</button>
+        </div>`).join("") : `<p class="none">還沒有生活卡</p>`}
     </div>`);
   m.setAttribute("data-manage", "");
-  m.querySelector("[data-new]").addEventListener("click", () => { m.remove(); sec.form(null, api); });
-  m.querySelector("[data-import]").addEventListener("click", (e) => importLegacy(e.currentTarget));
   m.addEventListener("click", async (e) => {
+    const nw = e.target.closest("[data-new]");
+    if (nw) { const t = nw.getAttribute("data-new"); m.remove(); SECTIONS[t].form(null, mkApi(t)); return; }
     const ed = e.target.closest("[data-edit]");
     if (ed) {
-      const n = sorted(tab).filter((x) => x.id === ed.getAttribute("data-edit"))[0];
-      if (n) { m.remove(); sec.form(n, api); }
+      const k = ed.getAttribute("data-edit");
+      const n = sorted().filter((x) => keyOf(x) === k)[0];
+      if (n) { m.remove(); SECTIONS[n._t].form(n, mkApi(n._t)); }
       return;
     }
     const del = e.target.closest("[data-del]");
@@ -143,36 +138,10 @@ function openManage() {
       return;
     }
     del.disabled = true;
-    try { await F.deleteDoc(F.doc(colOf(tab), del.getAttribute("data-del"))); }
+    const [t, id] = splitKey(del.getAttribute("data-del"));
+    try { await F.deleteDoc(F.doc(colOf(t), id)); }
     catch (err) { del.disabled = false; toast(errText(err)); }
   });
-}
-
-// 把舊版 OurHome 伺服器上的 cards / menus 集合（根目錄）複製到目前家庭底下；同 ID 會覆蓋，不會刪除舊資料
-async function importLegacy(btn) {
-  if (!confirm("要把舊版 OurHome 的圖卡與菜單匯入目前的家庭嗎？\n（相同 ID 的項目會被覆蓋，舊資料不會被刪除）")) return;
-  btn.disabled = true;
-  let total = 0;
-  try {
-    for (const name of ["cards", "menus"]) {
-      const snap = await F.getDocs(F.collection(db, name));
-      const docs = snap.docs;
-      for (let i = 0; i < docs.length; i += 400) {
-        const batch = F.writeBatch(db);
-        docs.slice(i, i + 400).forEach((d) => {
-          const v = Object.assign({}, d.data(), { id: d.id });
-          if (!v.createdAt) v.createdAt = Date.now();
-          batch.set(F.doc(db, "families", famId, name, d.id), v);
-        });
-        await batch.commit();
-      }
-      total += docs.length;
-    }
-    toast(total ? `已匯入 ${total} 筆` : "舊資料庫裡沒有可匯入的資料", 3500);
-  } catch (err) {
-    toast(err && err.code === "permission-denied" ? "沒有權限讀取舊資料，請確認 Firestore 規則。" : errText(err), 4500);
-  }
-  btn.disabled = false;
 }
 
 /* ---------------- 家庭成員（左側「帳號」底下） ---------------- */
@@ -220,22 +189,20 @@ $("logoutBtn").addEventListener("click", async () => {
 
 /* ---------------- 事件 ---------------- */
 $("manageBtn").addEventListener("click", () => openManage());
-$("tabs").addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) setTab(b.getAttribute("data-tab")); });
 $("main").addEventListener("click", (e) => {
   const s = e.target.closest("[data-sort]");
-  if (s) { local[tab] = Object.assign({}, local[tab], { sort: s.getAttribute("data-sort") }); savePrefs(); render(); return; }
-  const v = e.target.closest("[data-mode]");
-  if (v) { local[tab] = Object.assign({}, local[tab], { mode: v.getAttribute("data-mode") }); savePrefs(); render(); return; }
+  if (s) { local.cards = Object.assign({}, local.cards, { sort: s.getAttribute("data-sort") }); savePrefs(); render(); return; }
   const o = e.target.closest("[data-open]");
   if (o) {
-    const item = sorted(tab).filter((x) => x.id === o.getAttribute("data-open"))[0];
-    if (item) SECTIONS[tab].open(item, api);
+    const k = o.getAttribute("data-open");
+    const item = sorted().filter((x) => keyOf(x) === k)[0];
+    if (item) SECTIONS[item._t].open(item, mkApi(item._t));
   }
 });
 
 /* ---------------- 啟動 ---------------- */
 function showState(msg, action) {
-  $("board").hidden = true; $("manageBtn").hidden = true; $("tabs").hidden = true;
+  $("board").hidden = true; $("manageBtn").hidden = true;
   $("state").hidden = false;
   $("state").innerHTML = `${esc(msg)}${action || ""}`;
 }
@@ -264,9 +231,7 @@ async function boot() {
     return;
   }
 
-  const h = location.hash.replace("#", "");
-  if (SECTIONS[h]) tab = h;
-  $("state").hidden = true; $("board").hidden = false; $("manageBtn").hidden = false; $("tabs").hidden = false;
+  $("state").hidden = true; $("board").hidden = false; $("manageBtn").hidden = false;
   render();
 
   // 伺服器預設值（default/default：cards / menu 的格式、排序、自訂順序）；讀不到就用內建預設

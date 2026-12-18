@@ -6,7 +6,6 @@ const iconHtml = (m) => {
   const u = safeImg(m.iconUrl);
   return u ? `<img data-icon data-fb="utensils" src="${esc(u)}" alt="" referrerpolicy="no-referrer">` : ic("utensils");
 };
-const tags = (m) => (safeImg(m.imageUrl) ? ic("img") : "") + (safeImg(m.orderUrl) ? ic("bag") : "");
 const kindOf = (m) => [safeImg(m.imageUrl) ? "菜單圖片" : "", safeImg(m.orderUrl) ? "線上點餐" : ""].filter(Boolean).join("・") || "僅名稱";
 
 function open(m) {
@@ -63,21 +62,12 @@ export default {
   unit: "份",
   norm: (m) => m,
   sub: kindOf,
-  empty: "還沒有菜單\n點右上角「管理」→「新增菜單」",
-  tile(m, p) {
-    const plate = `<span class="plate">${iconHtml(m)}</span>`;
-    if (p.mode === "list") {
-      return `<button type="button" data-open="${esc(m.id)}" class="tile menu row">
-        ${plate}
-        <span class="tx"><span class="nm">${esc(m.name)}</span><span class="tags">${tags(m)}</span></span>
-        ${ic("chev-r", "chev")}
-      </button>`;
-    }
-    return `<button type="button" data-open="${esc(m.id)}" class="tile menu">
-      ${plate}
+  empty: "還沒有菜單",
+  tile(m, p, key) {
+    return `<button type="button" data-open="${esc(key || m.id)}" class="tile">
+      <span class="ibox">${iconHtml(m)}</span>
       <span class="nm">${esc(m.name)}</span>
-      <span class="rule"></span>
-      <span class="tags">${tags(m)}</span>
+      <span class="kd">${esc(kindOf(m))}</span>
     </button>`;
   },
   open,
