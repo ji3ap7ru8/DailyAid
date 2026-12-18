@@ -5,7 +5,7 @@ import { firebaseConfig } from "./firebase-config.js";
   const sheet = $("sheet"), scroll = $("scroll"), note = $("note");
 
   // 之後新增功能：在此加入 { name: "名稱", icon: "assets/xxx.png", url: "apps/xxx/" }
-  const APPS = [];
+  const APPS = [{ name: "公告欄", icon: "assets/icon-notice.svg", url: "apps/notice/" }];
   $("appGrid").append(...APPS.map(({ name, icon, url }) => {
     const li = document.createElement("li"), a = document.createElement("a"), img = new Image(), label = document.createElement("span");
     a.href = url;
