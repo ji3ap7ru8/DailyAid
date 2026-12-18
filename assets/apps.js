@@ -1,5 +1,7 @@
 // 應用程式清單（首頁與各應用程式頁的左側欄共用）
 // 之後新增功能：在此加入 { name: "名稱", icon: "assets/xxx.png", url: "apps/xxx/" }（路徑相對於網站根目錄）
+// family: true = 必須先綁定家庭 ID 才能使用（首頁點擊時會先提醒；應用程式頁本身也會再檢查一次）
 export const APPS = [
-  { name: "公告欄", icon: "assets/icon-notice.png", url: "apps/notice/" },
+  { name: "公告欄", icon: "assets/icon-notice.png", url: "apps/notice/", family: true },
+  { name: "生活卡", icon: "assets/icon-lifecard.png", url: "apps/lifecard/", family: true },
 ];

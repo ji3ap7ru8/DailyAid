@@ -5,9 +5,16 @@ import { APPS } from "./apps.js";
   const $ = (id) => document.getElementById(id);
   const sheet = $("sheet"), scroll = $("scroll"), note = $("note");
 
-  $("appGrid").append(...APPS.map(({ name, icon, url }) => {
+  $("appGrid").append(...APPS.map(({ name, icon, url, family }) => {
     const li = document.createElement("li"), a = document.createElement("a"), img = new Image(), label = document.createElement("span");
     a.href = url;
+    // 需要家庭 ID 的應用程式：已確認尚未綁定家庭時，不進入，改開帳號視窗
+    if (family) a.addEventListener("click", (e) => {
+      if (!profileReady || profile.familyId) return;
+      e.preventDefault();
+      open();
+      say(`請先加入或建立家庭，才能使用「${name}」。`);
+    });
     img.src = icon;
     img.alt = "";
     label.textContent = name;
@@ -21,7 +28,7 @@ import { APPS } from "./apps.js";
   const open = () => {
     if (!sheet.open) { say(""); sheet.showModal(); }
   };
-  let profile = {};
+  let profile = {}, profileReady = false;
   const render = () => {
     $("auth").hidden = !!user;
     $("account").hidden = !user;
@@ -146,6 +153,7 @@ import { APPS } from "./apps.js";
         await save({ email: u.email, familyId: "", familyRole: "", ...(u.displayName && { displayName: u.displayName }) });
       }
       profile = { ...data, displayName: u.displayName || data.displayName || "" };
+      profileReady = true;
       render();
     };
 
@@ -196,6 +204,7 @@ import { APPS } from "./apps.js";
     await new Promise((ready) => A.onAuthStateChanged(auth, (u) => {
       user = u;
       profile = {};
+      profileReady = false;
       render();
       if (u) {
         setMode("login");
