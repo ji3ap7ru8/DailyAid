@@ -185,7 +185,12 @@ import { APPS } from "./apps.js";
         await setName(name);
         await refresh();
       },
-      copy: () => navigator.clipboard.writeText(profile.familyId),
+      copy: async () => {
+        try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(profile.familyId); return; } } catch (e) { /* 改用下面的備援 */ }
+        const r = document.createRange(), sel = window.getSelection();
+        r.selectNodeContents($("famId")); sel.removeAllRanges(); sel.addRange(r);
+        if (!document.execCommand("copy")) throw new Error("無法自動複製，請長按家庭 ID 手動複製。");
+      },
       create: async () => {
         const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
         const id = Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => chars[n % 32]).join("");

@@ -22,6 +22,8 @@ h1{font-size:34px;font-weight:800}
 .avatar{width:44px;height:44px;border-radius:50%;background:var(--card);color:var(--tint);display:grid;place-items:center}
 #appGrid{list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:16px}
 #appGrid a{display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px 12px;border-radius:20px;background:var(--card);color:var(--label);text-decoration:none;font-weight:700;text-align:center}
+#appGrid a{transition:transform .12s,opacity .12s}
+#appGrid a:active{transform:scale(.96);opacity:.8}
 #appGrid img{width:64px;height:64px;border-radius:16px}
 #tabbar{display:flex;border-top:.5px solid var(--sep);padding:0 var(--right) var(--bottom) var(--left)}
 #tabbar button{flex:1;min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:var(--sub)}

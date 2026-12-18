@@ -19,7 +19,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--tint);outline-offse
 #bar h1 .logo{width:36px;height:36px;object-fit:contain;flex:none}
 .back{display:flex;align-items:center;height:44px;padding:0 14px 0 6px;border-radius:999px;color:var(--label);text-decoration:none;font-size:17px;font-weight:800;background:var(--fill)}
 .back .ic{width:24px;height:24px}
-#manageBtn{min-height:40px;padding:0 18px;border-radius:999px;background:var(--tint);color:var(--on);font-weight:800}
+#manageBtn{min-height:44px;padding:0 18px;border-radius:999px;background:var(--tint);color:var(--on);font-weight:800}
 #manageBtn:active{transform:scale(.95)}
 #main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding:0 calc(14px + var(--right)) calc(24px + var(--bottom)) calc(14px + var(--left))}
 #main>*{max-width:880px;margin:0 auto}
@@ -30,8 +30,11 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--tint);outline-offse
 .tools{display:flex;align-items:center;gap:8px;min-width:0}
 .sorts{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
 .sorts::-webkit-scrollbar{display:none}
-.sorts button{flex:none;padding:6px 14px;border-radius:999px;border:1px solid var(--sep);background:var(--card);color:var(--sub);font-size:14px;font-weight:800}
+.sorts button{flex:none;min-height:40px;padding:6px 16px;border-radius:999px;border:1px solid var(--sep);background:var(--card);color:var(--sub);font-size:14px;font-weight:800}
 .sorts button[aria-pressed="true"]{background:var(--tint);border-color:var(--tint);color:var(--on)}
+body.locked #main{overflow:hidden}
+.emptybtn{display:inline-block;margin-top:16px;min-height:44px;padding:0 24px;border-radius:999px;background:var(--tint);color:var(--on);font-size:16px;font-weight:800}
+.emptybtn:active{transform:scale(.95)}
 .empty{grid-column:1/-1;text-align:center;padding:48px 0;font-weight:800;color:var(--sub);white-space:pre-line;line-height:1.7}
 /* 清單區：卡片 / 清單 + 大小（l/m/s） */
 #items{display:grid;gap:16px;padding:14px 0 8px}
@@ -59,10 +62,10 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--tint);outline-offse
 .tile.row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tile .chev{width:14px;height:14px;color:var(--sub);flex:none}
 /* 彈出視窗 */
-.modal{position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:fade .18s}
+.modal{position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:max(16px,var(--top)) max(16px,var(--right)) max(16px,var(--bottom)) max(16px,var(--left));background:rgba(0,0,0,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);animation:fade .18s}
 .modal>.wrap{width:100%;max-width:448px;max-height:92vh;max-height:92dvh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;scrollbar-width:none}
 .modal>.wrap::-webkit-scrollbar{display:none}
-.x{flex:none;width:40px;height:40px;border-radius:50%;background:var(--fill);color:var(--label);display:grid;place-items:center;font-size:18px}
+.x{flex:none;width:44px;height:44px;border-radius:50%;background:var(--fill);color:var(--label);display:grid;place-items:center;font-size:18px}
 .x:active{transform:scale(.9)}
 .dsheet{padding:18px 18px 20px;border-radius:24px;background:var(--card);box-shadow:0 20px 40px rgba(0,0,0,.35)}
 .dhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}
@@ -104,7 +107,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--tint);outline-offse
 .mrow .tx{flex:1;min-width:0}
 .mrow .tt{font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mrow .by{font-size:12px;font-weight:700;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ib{flex:none;width:40px;height:40px;border-radius:50%;background:var(--fill);color:var(--sub);display:grid;place-items:center}
+.ib{flex:none;width:44px;height:44px;border-radius:50%;background:var(--fill);color:var(--sub);display:grid;place-items:center}
 .ib:active{transform:scale(.9)}
 .ib.ed{color:var(--tint)}.ib.del{color:var(--danger)}
 .ib.del.sure{background:var(--danger);color:var(--card)}

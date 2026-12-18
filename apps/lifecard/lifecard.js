@@ -78,7 +78,7 @@ function render() {
   box.className = `c${p.cols} sz-${p.size}`;
   box.innerHTML = list.length
     ? list.map((x) => SECTIONS[x._t].tile(x, p, keyOf(x))).join("")
-    : `<div class="empty">${allLoaded() ? "還沒有生活卡\n點右上角「管理」新增" : "載入中…"}</div>`;
+    : `<div class="empty">${allLoaded() ? '還沒有生活卡<br><button type="button" class="emptybtn" data-act="manage">立即新增</button>' : "載入中…"}</div>`;
   fixImgs(box);
 }
 function refreshViews() {
@@ -190,6 +190,7 @@ $("logoutBtn").addEventListener("click", async () => {
 /* ---------------- 事件 ---------------- */
 $("manageBtn").addEventListener("click", () => openManage());
 $("main").addEventListener("click", (e) => {
+  if (e.target.closest("[data-act=\"manage\"]")) { openManage(); return; }
   const s = e.target.closest("[data-sort]");
   if (s) { local.cards = Object.assign({}, local.cards, { sort: s.getAttribute("data-sort") }); savePrefs(); render(); return; }
   const o = e.target.closest("[data-open]");
@@ -251,4 +252,6 @@ async function boot() {
 }
 
 window.addEventListener("pagehide", () => unsubs.forEach((u) => u()));
+// iOS Safari 的「上一頁」會直接還原整個頁面（bfcache），即時監聽已在 pagehide 中斷：還原時重新載入才會繼續同步
+window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 boot().catch((err) => { console.error(err); showState("無法連線，請檢查網路後重新整理。"); });

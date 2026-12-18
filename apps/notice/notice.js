@@ -397,6 +397,13 @@ $("main").addEventListener("click", (e) => {
   if (b) openDetail(b.dataset.open);
 });
 window.addEventListener("pagehide", () => unsub?.());
+// iOS Safari 的「上一頁」會直接還原整個頁面（bfcache），即時監聽已在 pagehide 中斷：還原時重新載入才會繼續同步
+window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
+// 輸入時鍵盤會蓋住下半部：聚焦後把欄位捲到可見範圍
+document.addEventListener("focusin", (e) => {
+  const t = e.target;
+  if (t && t.matches && t.matches(".fld")) setTimeout(() => { if (t.isConnected) t.scrollIntoView({ block: "center", behavior: "smooth" }); }, 320);
+});
 
 Promise.race([boot(), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 10000))])
   .catch((err) => {

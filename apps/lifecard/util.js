@@ -11,15 +11,40 @@ export function toast(msg, ms = 2500) {
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), ms);
 }
 
-// 彈出視窗：點遮罩或 [data-close] 關閉；回傳的元素有 .close()
+// 背景鎖定：彈出視窗開啟時，底下的清單不會跟著捲動（iOS 橡皮筋效果會穿透）
+let locks = 0;
+export function lockScroll(on) {
+  locks = Math.max(0, locks + (on ? 1 : -1));
+  document.body.classList.toggle("locked", locks > 0);
+}
+
+// 彈出視窗：點遮罩、[data-close] 或按 Esc 關閉；回傳的元素有 .close()；不論從哪裡移除都會解除背景鎖定
 export function modal(inner, cls = "") {
   const m = document.createElement("div");
   m.className = "modal";
+  m.setAttribute("role", "dialog");
+  m.setAttribute("aria-modal", "true");
   m.innerHTML = `<div class="wrap ${cls}">${inner}</div>`;
+  const onKey = (e) => { if (e.key === "Escape") m.remove(); };
+  const rm = m.remove.bind(m);
+  let gone = false;
+  m.remove = () => {
+    if (!gone) { gone = true; lockScroll(false); document.removeEventListener("keydown", onKey); }
+    rm();
+  };
   m.close = () => m.remove();
   m.addEventListener("click", (e) => {
     if (e.target === m || e.target.closest("[data-close]")) m.remove();
   });
+  // 輸入時鍵盤會蓋住下半部：聚焦後把欄位捲到可見範圍
+  m.addEventListener("focusin", (e) => {
+    const t = e.target;
+    if (t && t.matches && t.matches("input,textarea,select")) {
+      setTimeout(() => { if (t.isConnected) t.scrollIntoView({ block: "center", behavior: "smooth" }); }, 320);
+    }
+  });
+  document.addEventListener("keydown", onKey);
+  lockScroll(true);
   $("layer").appendChild(m);
   return m;
 }
