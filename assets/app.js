@@ -31,10 +31,14 @@ import { APPS } from "./apps.js";
     if (!sheet.open) { say(""); sheet.showModal(); }
   };
   let profile = {}, profileReady = false;
+  let wizard = 0; // 註冊步驟：0 = 沒在註冊；2 使用名稱、3 是否家庭模式、4 家庭 ID
   const render = () => {
     $("auth").hidden = !!user;
-    $("account").hidden = !user;
+    $("account").hidden = !user || !!wizard;
+    $("wizard").hidden = !wizard;
     sheet.classList.toggle("signed", !!user);
+    document.querySelectorAll("[data-step]").forEach((s) => { s.hidden = Number(s.dataset.step) !== wizard; });
+    $("wStep").textContent = "步驟 " + wizard;
     if (!user) return;
     $("who").textContent = user.email;
     $("name").value = profile.displayName || "";
@@ -51,15 +55,23 @@ import { APPS } from "./apps.js";
   document.querySelectorAll("[data-fam]").forEach((b) => b.addEventListener("click", () => pickFamily(b.dataset.fam)));
   // 每次關閉視窗後，家庭選項回到未選擇
   sheet.addEventListener("close", () => pickFamily(""));
+  const wPick = (choice) => {
+    document.querySelectorAll("[data-wfam]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.wfam === choice));
+    document.querySelectorAll("[data-wpanel]").forEach((p) => { p.hidden = p.dataset.wpanel !== choice; });
+    $("wSeg").hidden = choice === "done";
+    $("wBack").hidden = choice === "done";
+  };
+  document.querySelectorAll("[data-wfam]").forEach((b) => b.addEventListener("click", () => { wPick(b.dataset.wfam); say(""); }));
+  const showStep = (n) => { wizard = n; wPick(""); render(); open(); say(""); };
   const setMode = (m) => {
     mode = m;
     const reg = m === "register";
     document.querySelectorAll("[data-mode]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.mode === m));
     $("pass2").hidden = !reg;
-    $("nick").hidden = !reg;
+    $("step1").hidden = !reg;
     $("forgot").hidden = reg;
     $("pass").autocomplete = reg ? "new-password" : "current-password";
-    $("submit").textContent = reg ? "建立帳號" : "登入";
+    $("submit").textContent = reg ? "下一步" : "登入";
     say("");
   };
 
@@ -67,8 +79,8 @@ import { APPS } from "./apps.js";
   document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
   $("close").addEventListener("click", () => sheet.close());
   // 未登入時不能關閉登入視窗
-  sheet.addEventListener("cancel", (e) => { if (!user) e.preventDefault(); });
-  sheet.addEventListener("close", () => { if (!user) open(); });
+  sheet.addEventListener("cancel", (e) => { if (!user || wizard) e.preventDefault(); });
+  sheet.addEventListener("close", () => { if (!user || wizard) open(); });
 
   const ERRORS = {
     "auth/email-already-in-use": "這個帳號已經有人使用。",
@@ -91,12 +103,11 @@ import { APPS } from "./apps.js";
     if (pw.length < 6) return say("密碼至少需要 6 個字元。");
     if (mode === "register" && pw !== $("pass2").value) return say("兩次輸入的密碼不一致。");
     if (!api) return say("登入服務尚未連線，請確認網路與 Firebase 設定後重新整理。");
-    if (mode === "register" && !$("nick").value.trim()) return say("請輸入暱稱。");
     busy = true; $("submit").disabled = true; say("處理中…");
     try {
       const keep = $("remember").checked;
       await api.persist(keep);
-      await api[mode](mail, pw, $("nick").value.trim());
+      await api[mode](mail, pw);
       remember(mail, pw, keep);
       say("");
     } catch (err) {
@@ -116,8 +127,28 @@ import { APPS } from "./apps.js";
     const act = b.dataset.act;
     if (act === "leave" && !confirm("確定要退出家庭嗎？")) return;
     if (act === "logout" && !confirm("確定要登出嗎？")) return;
-    run(() => api[act](), { rename: "暱稱已更新。", copy: "已複製家庭 ID。" }[act]);
+    run(() => api[act](), { rename: "使用名稱已更新。", copy: "已複製家庭 ID。" }[act]);
   }));
+  // 註冊步驟 2：使用名稱
+  $("wNameForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const nm = $("wNick").value.trim();
+    if (!nm) return say("請輸入使用名稱。");
+    run(async () => { await api.nick(nm); showStep(3); });
+  });
+  // 步驟 3：家庭模式
+  $("wFamOn").addEventListener("click", () => showStep(4));
+  $("wFamOff").addEventListener("click", () => run(() => api.finish()));
+  // 步驟 4：加入或註冊家庭 ID
+  $("wBack").addEventListener("click", () => showStep(3));
+  $("wJoin").addEventListener("click", () => run(async () => { await api.join($("wJoinId").value); await api.finish(); }));
+  $("wCreate").addEventListener("click", () => run(async () => {
+    await api.create();
+    $("wFamId").textContent = profile.familyId;
+    wPick("done");
+  }));
+  $("wCopy").addEventListener("click", () => run(() => api.copy($("wFamId")), "已複製家庭 ID。"));
+  $("wDone").addEventListener("click", () => run(() => api.finish()));
   $("forgot").addEventListener("click", () => {
     const mail = $("user").value.trim();
     if (!mail) return say("請先輸入電子郵件。");
@@ -164,17 +195,29 @@ import { APPS } from "./apps.js";
       await save({ displayName, email: auth.currentUser.email });
     };
     const setFamily = async (familyId, familyRole) => {
-      await save({ familyId, familyRole, email: auth.currentUser.email });
+      // 註冊流程中設好家庭，就算完成註冊
+      await save({ familyId, familyRole, email: auth.currentUser.email, ...(wizard && { onboarded: true }) });
       await refresh();
     };
 
     api = {
       persist: (keep) => A.setPersistence(auth, keep ? A.browserLocalPersistence : A.browserSessionPersistence),
       login: (m, p) => A.signInWithEmailAndPassword(auth, m, p),
-      register: async (m, p, nick) => {
-        await A.createUserWithEmailAndPassword(auth, m, p);
-        if (nick) await setName(nick);
+      // 註冊步驟 1：建立帳號後進入步驟 2；onboarded:false 代表還沒走完註冊，中途離開下次登入會從中斷處繼續
+      register: async (m, p) => {
+        wizard = 2;
+        try { await A.createUserWithEmailAndPassword(auth, m, p); } catch (err) { wizard = 0; throw err; }
+        $("pass").value = $("pass2").value = "";
+        showStep(2);
+        await save({ email: m, familyId: "", familyRole: "", onboarded: false });
         await refresh();
+      },
+      nick: async (name) => { await setName(name); await refresh(); },
+      finish: async () => {
+        await save({ onboarded: true, email: auth.currentUser.email });
+        wizard = 0;
+        await refresh();
+        if (sheet.open) sheet.close();
       },
       reset: (m) => A.sendPasswordResetEmail(auth, m),
       logout: async () => {
@@ -183,14 +226,15 @@ import { APPS } from "./apps.js";
       },
       rename: async () => {
         const name = $("name").value.trim();
-        if (!name) throw new Error("暱稱不能空白。");
+        if (!name) throw new Error("使用名稱不能空白。");
         await setName(name);
         await refresh();
       },
-      copy: async () => {
-        try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(profile.familyId); return; } } catch (e) { /* 改用下面的備援 */ }
+      copy: async (el) => {
+        if (!el || !el.nodeType) el = $("famId");
+        try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(el.textContent); return; } } catch (e) { /* 改用下面的備援 */ }
         const r = document.createRange(), sel = window.getSelection();
-        r.selectNodeContents($("famId")); sel.removeAllRanges(); sel.addRange(r);
+        r.selectNodeContents(el); sel.removeAllRanges(); sel.addRange(r);
         if (!document.execCommand("copy")) throw new Error("無法自動複製，請長按家庭 ID 手動複製。");
       },
       create: async () => {
@@ -199,8 +243,8 @@ import { APPS } from "./apps.js";
         await F.setDoc(famRef(id), { familyName: "我的家庭", ownerUid: auth.currentUser.uid, createdAt: Date.now() });
         await setFamily(id, "owner");
       },
-      join: async () => {
-        const id = $("joinId").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+      join: async (raw) => {
+        const id = (typeof raw === "string" ? raw : $("joinId").value).toUpperCase().replace(/[^A-Z0-9]/g, "");
         if (id.length < 16) throw new Error("家庭 ID 格式不正確，請確認是否完整貼上。");
         if (!(await F.getDoc(famRef(id))).exists()) throw new Error("找不到此家庭 ID。");
         await setFamily(id, "member");
@@ -212,13 +256,17 @@ import { APPS } from "./apps.js";
       user = u;
       profile = {};
       profileReady = false;
+      if (!u) wizard = 0;
       render();
-      if (u) {
-        setMode("login");
-        if (sheet.open) sheet.close();
-        refresh().catch((err) => say(ERRORS[err.code] || "帳號資料讀取失敗。"));
-      } else open();
       ready();
+      if (!u) { open(); return; }
+      setMode("login");
+      if (wizard) return; // 註冊進行中：由 register 流程自己更新資料與畫面
+      // 資料讀完才決定：沒有使用名稱 → 步驟 2；註冊沒走完 → 步驟 3；其餘直接進首頁
+      refresh().then(() => {
+        const n = !profile.displayName ? 2 : profile.onboarded === false ? 3 : 0;
+        if (n) showStep(n); else if (sheet.open) sheet.close();
+      }).catch((err) => say(ERRORS[err.code] || "帳號資料讀取失敗。"));
     }));
   }
 

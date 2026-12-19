@@ -51,11 +51,11 @@
       <button type="button" data-mode="login" aria-pressed="true">登入</button>
       <button type="button" data-mode="register" aria-pressed="false">註冊</button>
     </div>
+    <p class="step" id="step1" hidden>步驟 1　建立帳號</p>
     <div class="fields">
       <input id="user" type="email" name="email" placeholder="電子郵件" aria-label="電子郵件" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="next">
       <input id="pass" name="password" type="password" placeholder="密碼（至少 6 個字元）" aria-label="密碼" autocomplete="current-password" enterkeyhint="go">
       <input id="pass2" type="password" placeholder="再次輸入密碼" aria-label="確認密碼" autocomplete="new-password" enterkeyhint="go" hidden>
-      <input id="nick" placeholder="暱稱（必填）" aria-label="暱稱" required maxlength="20" hidden>
     </div>
     <label class="remember"><input type="checkbox" id="remember" checked>記住我</label>
     <button class="btn primary" id="submit">登入</button>
@@ -64,7 +64,7 @@
   <div id="account" hidden>
     <div class="card">
       <p id="who"></p>
-      <div class="row"><input id="name" placeholder="暱稱" aria-label="暱稱" maxlength="20"><button class="btn" data-act="rename">儲存</button></div>
+      <div class="row"><input id="name" placeholder="使用名稱" aria-label="使用名稱" maxlength="20"><button class="btn" data-act="rename">儲存</button></div>
     </div>
     <div class="card">
       <h3>家庭</h3>
@@ -86,6 +86,43 @@
       </div>
     </div>
     <div class="row"><button class="btn danger" data-act="logout">登出</button><button class="btn" id="close">完成</button></div>
+  </div>
+  <div id="wizard" hidden>
+    <p class="step" id="wStep"></p>
+    <form data-step="2" id="wNameForm" novalidate>
+      <h3>設定使用名稱</h3>
+      <p class="hint">之後可以在帳號頁修改。</p>
+      <div class="fields"><input id="wNick" placeholder="使用名稱（必填）" aria-label="使用名稱" maxlength="20" autocomplete="nickname" enterkeyhint="done"></div>
+      <button class="btn primary">下一步</button>
+    </form>
+    <section data-step="3" hidden>
+      <h3>要開啟家庭模式嗎？</h3>
+      <p class="hint">公告欄、生活卡需要家庭模式才能使用。</p>
+      <button class="btn primary" id="wFamOn">開啟家庭模式</button>
+      <button class="btn" id="wFamOff">暫時不用</button>
+      <p class="hint">之後也可以在帳號頁加入或註冊家庭 ID。</p>
+    </section>
+    <section data-step="4" hidden>
+      <h3>加入或註冊家庭 ID</h3>
+      <div class="seg" id="wSeg" role="group" aria-label="家庭">
+        <button type="button" data-wfam="join" aria-pressed="false">加入家庭 ID</button>
+        <button type="button" data-wfam="create" aria-pressed="false">註冊家庭 ID</button>
+      </div>
+      <div data-wpanel="join" hidden>
+        <div class="row"><input id="wJoinId" placeholder="貼上家庭 ID" aria-label="家庭 ID" autocapitalize="characters" autocorrect="off" spellcheck="false"><button class="btn" id="wJoin">加入</button></div>
+      </div>
+      <div data-wpanel="create" hidden>
+        <p class="hint">會產生一組新的家庭 ID，再分享給家人加入。</p>
+        <button class="btn primary" id="wCreate">產生並註冊家庭 ID</button>
+      </div>
+      <div data-wpanel="done" hidden>
+        <p class="hint">家庭 ID 已註冊，請分享給家人：</p>
+        <code id="wFamId"></code>
+        <div class="row"><button class="btn" id="wCopy">複製 ID</button><button class="btn primary" id="wDone">完成</button></div>
+      </div>
+      <button type="button" class="btn link" id="wBack">上一步</button>
+    </section>
+    <button type="button" class="btn link" data-act="logout">改用其他帳號（登出）</button>
   </div>
   <p id="note" role="alert"></p>
 </dialog>

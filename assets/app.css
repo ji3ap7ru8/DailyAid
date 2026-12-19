@@ -97,3 +97,12 @@ h1{font-size:34px;font-weight:800}
 @media (max-height:700px){#sheet{padding-top:16px}#sheet>img{display:none}.btn,.row input,.fields input{min-height:44px;height:44px}}
 /* 橫向手機等極矮畫面才允許捲動，避免按鈕被切掉 */
 @media (max-height:520px){#sheet{overflow-y:auto;scrollbar-width:none}}
+
+/* 註冊步驟 */
+.step{margin-top:14px;font-size:14px;font-weight:700;color:var(--tint)}
+#wizard h3{margin-top:8px;font-size:21px}
+#wizard .hint,.hint{margin-top:6px;font-size:15px;color:var(--sub)}
+#wizard .fields{margin-top:14px}
+#wizard .btn.primary{margin-top:16px}
+#wizard .btn+.btn{margin-top:10px}
+#wFamId{display:block;margin-top:10px;padding:12px;border:1px dashed var(--tint);border-radius:12px;font-size:14px;word-break:break-all;-webkit-user-select:all;user-select:all}
