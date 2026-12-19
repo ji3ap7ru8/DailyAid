@@ -9,7 +9,8 @@ import menus from "./menus.js";
 const SECTIONS = { cards, menus };
 const VIEW_OK = { size: ["l", "m", "s"], cols: [2, 3] };
 const DEF = { size: "m", cols: 2, sort: "default" };
-const SORTS = [["default", "預設"], ["name", "名稱"], ["custom", "自訂"]];
+const SORTS = [["cards", "圖卡"], ["menus", "菜單"], ["custom", "自訂"]]; // 圖卡／菜單：只顯示該類（再按一次回到全部）；自訂：全部依自訂順序
+const sortOk = (v) => v === "default" || SORTS.some((s) => s[0] === v);
 const PKEY = "lifecard.prefs";
 
 let F = null, AU = null, db = null, auth = null;
@@ -33,7 +34,7 @@ function pref() {
   const t = "cards";
   const p = Object.assign({}, DEF, server[t].view || {}, local[t] || {});
   Object.keys(VIEW_OK).forEach((k) => { if (VIEW_OK[k].indexOf(p[k]) < 0) p[k] = DEF[k]; });
-  if (!SORTS.some((s) => s[0] === p.sort) || (p.sort === "custom" && !customOrder().length)) p.sort = "default";
+  if (!sortOk(p.sort) || (p.sort === "custom" && !customOrder().length)) p.sort = "default";
   return p;
 }
 function applyServer(t, s) {
@@ -41,25 +42,19 @@ function applyServer(t, s) {
   const v = {};
   if (isObj(s.view)) Object.keys(VIEW_OK).forEach((k) => { const x = k === "cols" ? Number(s.view[k]) : s.view[k]; if (VIEW_OK[k].indexOf(x) >= 0) v[k] = x; });
   server[t].view = v;
-  if (SORTS.some((x) => x[0] === s.sort)) server[t].view.sort = s.sort;
+  if (sortOk(s.sort)) server[t].view.sort = s.sort;
   server[t].order = (Array.isArray(s.order) ? s.order : []).filter((id, i, a) => typeof id === "string" && id && a.indexOf(id) === i);
 }
 
 const customOrder = () => server.cards.order.concat(server.menus.order);
 
-let collator = null;
-const byName = (a, b) => {
-  if (!collator) { try { collator = new Intl.Collator("zh-Hant-TW-u-co-stroke"); } catch (e) { collator = new Intl.Collator("zh-Hant"); } }
-  return collator.compare(a.name || "", b.name || "");
-};
 function sorted() {
   const base = [];
   T.forEach((t) => data[t].forEach((x) => base.push({ x: Object.assign({}, SECTIONS[t].norm(x), { _t: t }) })));
   base.sort((a, b) => (a.x.createdAt || 0) - (b.x.createdAt || 0));
   base.forEach((o, i) => { o.i = i; });
   const sort = pref().sort;
-  if (sort === "name") base.sort((a, b) => byName(a.x, b.x) || a.i - b.i);
-  else if (sort === "custom") {
+  if (sort === "custom") {
     const rank = {}; customOrder().forEach((id, i) => { if (rank[id] === undefined) rank[id] = i; });
     const r = (o) => (rank[o.x.id] === undefined ? 1e9 : rank[o.x.id]);
     base.sort((a, b) => r(a) - r(b) || a.i - b.i);
@@ -67,10 +62,11 @@ function sorted() {
   return base.map((o) => o.x);
 }
 const keyOf = (x) => `${x._t}:${x.id}`;
+const visible = () => { const s = pref().sort; return sorted().filter((x) => s !== "cards" && s !== "menus" ? true : x._t === s); };
 
 /* ---------------- 主畫面 ---------------- */
 function render() {
-  const p = pref(), list = sorted();
+  const p = pref(), list = visible();
   $("count").textContent = `${list.length} 張`;
   $("sorts").innerHTML = SORTS.filter((s) => s[0] !== "custom" || customOrder().length)
     .map((s) => `<button type="button" data-sort="${s[0]}" aria-pressed="${p.sort === s[0]}">${s[1]}</button>`).join("");
@@ -78,7 +74,7 @@ function render() {
   box.className = `c${p.cols} sz-${p.size}`;
   box.innerHTML = list.length
     ? list.map((x) => SECTIONS[x._t].tile(x, p, keyOf(x))).join("")
-    : `<div class="empty">${allLoaded() ? '還沒有生活卡<br><button type="button" class="emptybtn" data-act="manage">立即新增</button>' : "載入中…"}</div>`;
+    : `<div class="empty">${allLoaded() ? (p.sort === "cards" ? "還沒有圖卡" : p.sort === "menus" ? "還沒有菜單" : "還沒有生活卡") + '<br><button type="button" class="emptybtn" data-act="manage">立即新增</button>' : "載入中…"}</div>`;
   fixImgs(box);
 }
 function refreshViews() {
@@ -192,7 +188,7 @@ $("manageBtn").addEventListener("click", () => openManage());
 $("main").addEventListener("click", (e) => {
   if (e.target.closest("[data-act=\"manage\"]")) { openManage(); return; }
   const s = e.target.closest("[data-sort]");
-  if (s) { local.cards = Object.assign({}, local.cards, { sort: s.getAttribute("data-sort") }); savePrefs(); render(); return; }
+  if (s) { const v = s.getAttribute("data-sort"); local.cards = Object.assign({}, local.cards, { sort: pref().sort === v ? "default" : v }); savePrefs(); render(); return; }
   const o = e.target.closest("[data-open]");
   if (o) {
     const k = o.getAttribute("data-open");
