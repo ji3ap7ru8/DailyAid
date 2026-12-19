@@ -4,4 +4,5 @@
 export const APPS = [
   { name: "公告欄", icon: "assets/icon-notice.png", url: "apps/notice/", family: true },
   { name: "生活卡", icon: "assets/icon-lifecard.png", url: "apps/lifecard/", family: true },
+  { name: "實用工具", icon: "assets/icon-tools.png", url: "apps/tools/" }, // 計時器、碼表、計算機：不需要綁定家庭 ID
 ];
