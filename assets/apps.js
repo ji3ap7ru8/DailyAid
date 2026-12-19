@@ -4,6 +4,8 @@
 export const APPS = [
   { name: "公告欄", icon: "assets/icon-notice.png", url: "apps/notice/", family: true },
   { name: "生活卡", icon: "assets/icon-lifecard.png", url: "apps/lifecard/", family: true },
+  { name: "我的筆記", icon: "assets/icon-memo.png", url: "apps/memo/" }, // 我的筆記、記帳本：各自獨立的應用程式，不需要綁定家庭 ID（資料存本機，登入後同步到自己的帳號）
+  { name: "記帳本", icon: "assets/icon-ledger.png", url: "apps/ledger/" },
   { name: "計時器", icon: "assets/icon-timer.png", url: "apps/timer/" }, // 計時器、碼表、計算機、翻譯機：不需要綁定家庭 ID
   { name: "碼表", icon: "assets/icon-stopwatch.png", url: "apps/stopwatch/" },
   { name: "計算機", icon: "assets/icon-calculator.png", url: "apps/calculator/" },

@@ -1,0 +1,62 @@
+/* 我的筆記：沿用 tools.css 的外框（左側欄／標題列／主題色），只補筆記專用樣式。支援深色模式與 iOS 安全區域。 */
+:root{--paper:#FFFBEA;--line:rgba(47,98,184,.2);--tape:rgba(255,205,80,.9);--ink:#3A3320;--warnbg:#FEF3C7;--warnfg:#78350F}
+@media (prefers-color-scheme:dark){:root{--paper:#1E2A40;--line:rgba(160,190,240,.2);--tape:rgba(255,205,80,.55);--ink:#F1F5FC;--warnbg:#3A2E10;--warnfg:#FDE68A}}
+input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+.hbtn{display:flex;align-items:center;gap:6px;height:44px;padding:0 18px;border-radius:999px;background:var(--tint);color:var(--on);font-size:17px;font-weight:800;box-shadow:0 3px 10px rgba(47,98,184,.28)}
+.hbtn:active{transform:scale(.95)}
+.mpane{max-width:760px;margin:0 auto;padding:14px 0 8px}
+#note{display:flex;align-items:center;gap:8px;margin-bottom:12px;padding:10px 14px;border-radius:14px;background:var(--warnbg);color:var(--warnfg);font-size:14px;font-weight:700;line-height:1.55}
+#note span{flex:1}
+#note button{flex:none;height:30px;padding:0 12px;border-radius:999px;border:1px solid currentColor;font-size:13px;font-weight:800;color:inherit}
+.toolbar{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.search{position:relative;flex:1;min-width:0;display:block}
+.search .ic{position:absolute;left:14px;top:50%;margin-top:-.575em;color:var(--sub);pointer-events:none}
+.search input{display:block;width:100%;height:44px;padding:0 14px 0 40px;border:1px solid var(--sep);border-radius:999px;background:var(--card);font-size:16px;-webkit-appearance:none;appearance:none}
+.search input:focus{outline:2px solid var(--tint);outline-offset:-1px}
+#count{flex:none;font-size:14px;font-weight:800;color:var(--sub);white-space:nowrap}
+.tabs{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:4px 2px 12px}
+.tab{flex:none;height:38px;padding:0 16px;border-radius:999px;background:var(--card);color:var(--sub);font-size:15px;font-weight:800;box-shadow:0 1px 4px rgba(20,40,80,.1);white-space:nowrap}
+.tab.on{background:var(--tint);color:var(--on)}
+.cards{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:700px){.cards{grid-template-columns:1fr 1fr}}
+.mcard{display:block;width:100%;min-width:0;text-align:left;padding:14px 16px 16px;border-radius:18px;border-left:6px solid var(--tint);background:var(--paper);color:var(--ink);box-shadow:0 2px 10px rgba(20,40,80,.1)}
+.mcard:active{transform:scale(.985)}
+.mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
+.badge{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 10px;border-radius:999px;background:var(--fill);color:var(--tint);font-size:13px;font-weight:800}
+.badge .ic{width:13px;height:13px}
+.mtime{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:600;color:var(--sub);white-space:nowrap}
+.mtime .ic{width:14px;height:14px;color:#E11D48}
+.mcard h3{font-size:19px;font-weight:900;line-height:1.35;overflow-wrap:anywhere}
+.mcard p{margin-top:4px;font-size:16px;line-height:1.6;color:var(--sub);white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.empty{grid-column:1/-1;padding:56px 16px;text-align:center;font-size:16px;font-weight:700;line-height:1.8;color:var(--sub)}
+/* 新增／編輯表單 */
+.ov{position:fixed;top:0;right:0;bottom:0;left:0;z-index:100;display:flex;align-items:flex-start;justify-content:center;padding:calc(12px + var(--top)) calc(12px + var(--right)) calc(12px + var(--bottom)) calc(12px + var(--left));background:rgba(0,0,0,.5);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+@media (min-width:700px){.ov{align-items:center}}
+.paper{position:relative;width:100%;max-width:480px;max-height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:22px 18px 16px;border-radius:24px;background:var(--paper);color:var(--ink);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.tape{position:absolute;top:-2px;left:50%;width:84px;height:22px;margin-left:-42px;border-radius:0 0 6px 6px;background:var(--tape)}
+.prow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 2px 6px}
+.prow h2{font-size:22px;font-weight:900}
+.xbtn{width:40px;height:40px;border-radius:50%;background:var(--fill);color:var(--ink);display:flex;align-items:center;justify-content:center}
+.xbtn .ic{width:20px;height:20px}
+.plabel{padding:10px 2px 4px;font-size:14px;font-weight:800;color:var(--sub)}
+.lin{display:block;width:100%;padding:10px 2px;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;color:var(--ink);font-size:17px;-webkit-appearance:none;appearance:none}
+.lin:focus{outline:0;border-bottom-color:var(--tint)}
+.lin.ttl{font-size:20px;font-weight:900}
+textarea.lin{resize:none;line-height:32px;padding:0 2px;background-image:repeating-linear-gradient(transparent,transparent 31px,var(--line) 31px,var(--line) 32px);background-attachment:local;border-bottom:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:4px 0 8px}
+.pickwrap{position:relative;display:inline-block}
+.sr{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.pick{display:inline-block;height:36px;line-height:36px;padding:0 16px;border-radius:999px;background:var(--fill);color:var(--tint);font-size:15px;font-weight:800;cursor:pointer}
+.sr:checked+.pick{background:var(--tint);color:var(--on)}
+.newcat{display:flex;align-items:center;gap:8px}
+.newcat .lin{flex:1;min-width:0}
+.addcat{flex:none;height:38px;padding:0 16px;border-radius:999px;background:var(--fill);color:var(--tint);font-size:15px;font-weight:800}
+.pinrow{display:flex;align-items:center;gap:10px;padding:12px 2px 4px;font-size:16px;font-weight:800;cursor:pointer}
+.pinrow input{width:22px;height:22px;flex:none}
+.pinrow .ic{color:#E11D48}
+.perr{padding:6px 2px 0;font-size:14px;font-weight:800;color:var(--danger)}
+.pact{display:flex;gap:10px;padding:14px 0 4px}
+.pdel{flex:none;display:flex;align-items:center;gap:6px;height:50px;padding:0 18px;border-radius:14px;background:rgba(200,55,45,.12);color:var(--danger);font-size:16px;font-weight:800}
+.pdel.sure{background:var(--danger);color:#fff}
+.psave{flex:1;height:50px;border-radius:14px;background:var(--tint);color:var(--on);font-size:17px;font-weight:900}
+.psave:active,.pdel:active{transform:scale(.97)}
