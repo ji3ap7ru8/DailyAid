@@ -29,9 +29,18 @@ import { visibleApps, setHasFamily } from "./apps.js";
 
   let user = null, mode = "login", api = null, busy = false;
   const say = (t) => { note.textContent = t; };
-  const open = () => {
-    if (!sheet.open) { say(""); sheet.showModal(); }
+  // 懸浮載入動畫：計數式，登入＋讀取帳號資料等連續動作期間只會亮一個；放在視窗內才不會被 dialog 蓋住
+  let hudN = 0;
+  const placeHud = () => { if (hudN) ($("sheet").open ? sheet : document.body).append($("hud")); };
+  const hud = (on) => {
+    hudN = Math.max(0, hudN + (on ? 1 : -1));
+    $("hud").hidden = !hudN;
+    placeHud();
   };
+  const open = () => {
+    if (!sheet.open) { say(""); sheet.showModal(); placeHud(); }
+  };
+  sheet.addEventListener("close", placeHud);
   let profile = {}, profileReady = false;
   let wizard = 0; // 註冊步驟：0 = 沒在註冊；2 使用名稱、3 是否家庭模式、4 家庭 ID
   const render = () => {
@@ -121,7 +130,7 @@ import { visibleApps, setHasFamily } from "./apps.js";
     if (pw.length < 6) return say("密碼至少需要 6 個字元。");
     if (mode === "register" && pw !== $("pass2").value) return say("兩次輸入的密碼不一致。");
     if (!api) return say("登入服務尚未連線，請確認網路與 Firebase 設定後重新整理。");
-    busy = true; $("submit").disabled = true; say("處理中…");
+    busy = true; $("submit").disabled = true; say(""); hud(true);
     try {
       const keep = $("remember").checked;
       await api.persist(keep);
@@ -131,14 +140,16 @@ import { visibleApps, setHasFamily } from "./apps.js";
     } catch (err) {
       say(ERRORS[err.code] || "操作失敗，請稍後再試。");
     }
+    hud(false);
     busy = false; $("submit").disabled = false;
   });
 
   const run = async (task, done) => {
     if (busy || !api) return;
-    busy = true; say("處理中…");
+    busy = true; say(""); hud(true);
     try { await task(); say(done || ""); }
     catch (err) { say(ERRORS[err.code] || err.message || "操作失敗，請稍後再試。"); }
+    hud(false);
     busy = false;
   };
   document.querySelectorAll("[data-act]").forEach((b) => b.addEventListener("click", () => {
@@ -286,10 +297,11 @@ import { visibleApps, setHasFamily } from "./apps.js";
       setMode("login");
       if (wizard) return; // 註冊進行中：由 register 流程自己更新資料與畫面
       // 資料讀完才決定：沒有使用名稱 → 步驟 2；註冊沒走完 → 步驟 3；其餘直接進首頁
+      hud(true); // 登入後讀取帳號資料
       refresh().then(() => {
         const n = !profile.displayName ? 2 : profile.onboarded === false ? 3 : 0;
         if (n) showStep(n); else if (sheet.open) sheet.close();
-      }).catch((err) => say(ERRORS[err.code] || "帳號資料讀取失敗。"));
+      }).catch((err) => say(ERRORS[err.code] || "帳號資料讀取失敗。")).finally(() => hud(false));
     }));
   }
 
