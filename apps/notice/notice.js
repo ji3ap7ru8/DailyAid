@@ -1,5 +1,6 @@
 import { firebaseConfig } from "../../assets/firebase-config.js";
 import { visibleApps } from "../../assets/apps.js";
+const LOADING = '<div class="hud-load in"><span class="ios-spin" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="hud-txt">載入中…</span></div>'; // 載入中：iOS 風格轉圈圈＋文字
 
 // 公告欄：資料存在 families/{家庭ID}/notices/{公告ID}，只有已加入該家庭的成員能讀寫；筆數沒有上限。
 const $ = (id) => document.getElementById(id);
@@ -64,7 +65,7 @@ function render() {
         </div>
         <div class="ft"><span>${ic("user")} ${esc(n.author)}</span><span>${esc((n.publishDate || "").slice(5))}</span></div>
       </button>`).join("")
-    : `<div class="empty">${loaded ? "目前沒有公告，按右上角「管理」新增" : "載入中…"}</div>`;
+    : `<div class="empty">${loaded ? "目前沒有公告，按右上角「管理」新增" : LOADING}</div>`;
 }
 function refreshViews() {
   render();

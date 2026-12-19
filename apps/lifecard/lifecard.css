@@ -204,3 +204,23 @@ select.fld{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%
   #sideList a.on{color:var(--tint)}
   #sideList{border-color:rgba(160,190,240,.18)}
 }
+
+/* iOS 風格載入動畫（12 根細條依序淡出）＋「載入中…」文字 */
+.ios-spin{position:relative;display:block;width:36px;height:36px}
+.ios-spin i{position:absolute;left:16.5px;top:0;width:3px;height:9px;border-radius:1.5px;background:currentColor;transform-origin:1.5px 18px;opacity:.15;animation:iosfade 1s linear infinite}
+.ios-spin i:nth-child(1){transform:rotate(0deg);animation-delay:-1.0000s}
+.ios-spin i:nth-child(2){transform:rotate(30deg);animation-delay:-0.9167s}
+.ios-spin i:nth-child(3){transform:rotate(60deg);animation-delay:-0.8333s}
+.ios-spin i:nth-child(4){transform:rotate(90deg);animation-delay:-0.7500s}
+.ios-spin i:nth-child(5){transform:rotate(120deg);animation-delay:-0.6667s}
+.ios-spin i:nth-child(6){transform:rotate(150deg);animation-delay:-0.5833s}
+.ios-spin i:nth-child(7){transform:rotate(180deg);animation-delay:-0.5000s}
+.ios-spin i:nth-child(8){transform:rotate(210deg);animation-delay:-0.4167s}
+.ios-spin i:nth-child(9){transform:rotate(240deg);animation-delay:-0.3333s}
+.ios-spin i:nth-child(10){transform:rotate(270deg);animation-delay:-0.2500s}
+.ios-spin i:nth-child(11){transform:rotate(300deg);animation-delay:-0.1667s}
+.ios-spin i:nth-child(12){transform:rotate(330deg);animation-delay:-0.0833s}
+@keyframes iosfade{0%{opacity:1}100%{opacity:.15}}
+.hud-load{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:30;display:flex;flex-direction:column;align-items:center;gap:10px;min-width:112px;padding:20px 18px 16px;border-radius:18px;background:rgba(36,38,44,.82);color:#fff;font-size:15px;font-weight:600;line-height:1.2;box-shadow:0 8px 30px rgba(0,0,0,.28);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.hud-load.in{position:static;transform:none;z-index:auto;min-width:0;padding:8px 0;background:none;color:inherit;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+@media (prefers-reduced-motion:reduce){.ios-spin i{animation-duration:2.4s}}

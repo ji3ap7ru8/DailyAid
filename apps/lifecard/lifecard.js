@@ -3,6 +3,7 @@ import { visibleApps } from "../../assets/apps.js";
 import { $, esc, ic, toast, modal, fixImgs } from "./util.js";
 import cards from "./cards.js";
 import menus from "./menus.js";
+const LOADING = '<div class="hud-load in"><span class="ios-spin" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="hud-txt">載入中…</span></div>'; // 載入中：iOS 風格轉圈圈＋文字
 
 // 生活卡（圖卡＋菜單合併顯示）：資料存在 families/{家庭ID}/cards、families/{家庭ID}/menus，
 // 只有已加入該家庭的成員能讀寫；未綁定家庭 ID 不能使用。
@@ -74,7 +75,7 @@ function render() {
   box.className = `c${p.cols} sz-${p.size}`;
   box.innerHTML = list.length
     ? list.map((x) => SECTIONS[x._t].tile(x, p, keyOf(x))).join("")
-    : `<div class="empty">${allLoaded() ? (p.sort === "cards" ? "還沒有圖卡" : p.sort === "menus" ? "還沒有菜單" : "還沒有生活卡") + '<br><button type="button" class="emptybtn" data-act="manage">立即新增</button>' : "載入中…"}</div>`;
+    : `<div class="empty">${allLoaded() ? (p.sort === "cards" ? "還沒有圖卡" : p.sort === "menus" ? "還沒有菜單" : "還沒有生活卡") + '<br><button type="button" class="emptybtn" data-act="manage">立即新增</button>' : LOADING}</div>`;
   fixImgs(box);
 }
 function refreshViews() {
