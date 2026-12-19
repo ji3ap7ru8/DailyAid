@@ -106,3 +106,27 @@ h1{font-size:34px;font-weight:800}
 #wizard .btn.primary{margin-top:16px}
 #wizard .btn+.btn{margin-top:10px}
 #wFamId{display:block;margin-top:10px;padding:12px;border:1px dashed var(--tint);border-radius:12px;font-size:14px;word-break:break-all;-webkit-user-select:all;user-select:all}
+
+.switch{display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding:12px 16px;border-radius:14px;background:var(--card);border:1px solid var(--sep);font-weight:600;text-align:left}
+.switch input{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:51px;height:31px;border-radius:16px;background:rgba(120,130,150,.38);transition:background .2s}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:transform .2s}
+.switch input:checked{background:var(--tint)}
+.switch input:checked::after{transform:translateX(20px)}
+.switch input:focus-visible{outline:3px solid var(--tint);outline-offset:2px}
+.card .hint{margin-top:8px}
+/* 首頁左側欄：應用程式／帳號可展開（電腦版） */
+#sideList,#sideAcct,.chev{display:none}
+@media (min-width:900px) and (min-height:500px){
+  .chev{display:block;width:16px;height:16px;margin-left:auto;transition:transform .2s}
+  #tabbar button[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+  #tabbar button.on{background:none;color:var(--sub)}
+  #tabbar button[aria-expanded="true"]{background:var(--fill);color:var(--tint)}
+  #sideList{list-style:none;display:flex;flex-direction:column;gap:2px;margin:0 0 4px 12px;padding-left:10px;border-left:2px solid var(--sep)}
+  #sideList a{display:flex;align-items:center;gap:10px;min-height:46px;padding:0 10px;border-radius:10px;color:var(--label);font-size:16px;font-weight:600;text-decoration:none}
+  #sideList a img{width:28px;height:28px;border-radius:8px}
+  #sideList a:hover{background:var(--fill)}
+  #sideAcct{display:flex;flex-direction:column;gap:4px;margin:0 0 4px 12px;padding:6px 0 6px 10px;border-left:2px solid var(--sep)}
+  #sideWho{padding:4px 10px;font-size:14px;color:var(--sub);overflow-wrap:anywhere}
+  #tabbar .sub-link{min-height:44px;padding:0 10px;font-size:15px;font-weight:600;color:var(--label)}
+  #tabbar .sub-link[data-act]{color:var(--danger)}
+}

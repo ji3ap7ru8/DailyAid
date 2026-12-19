@@ -1,7 +1,7 @@
 // 實用工具：計時器、碼表、計算機 三合一頁面。
 // 不需要登入，也不需要綁定家庭 ID（不連線 Firebase），開啟就能用。
 // 三個分頁同時存在於同一頁，所以切換分頁時，計時器與碼表都會繼續跑。
-import { APPS } from "../../assets/apps.js";
+import { visibleApps } from "../../assets/apps.js";
 import { $, esc } from "./util.js";
 import * as timer from "./timer.js";
 import * as stopwatch from "./stopwatch.js";
@@ -60,7 +60,7 @@ badges();
 
 /* ---------------- 左側欄（電腦版顯示） ---------------- */
 const base = new URL("../../", location.href);
-$("sideList").innerHTML = APPS.map((a) => {
+$("sideList").innerHTML = visibleApps().map((a) => {
   const href = new URL(a.url, base);
   const here = href.pathname === location.pathname;
   return `<li><a href="${esc(href.href)}"${here ? ' aria-current="page" class="on"' : ""}><img src="${esc(new URL(a.icon, base).href)}" alt="" width="28" height="28">${esc(a.name)}</a></li>`;

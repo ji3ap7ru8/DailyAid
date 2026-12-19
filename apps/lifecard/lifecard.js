@@ -1,5 +1,5 @@
 import { firebaseConfig } from "../../assets/firebase-config.js";
-import { APPS } from "../../assets/apps.js";
+import { visibleApps } from "../../assets/apps.js";
 import { $, esc, ic, toast, modal, fixImgs } from "./util.js";
 import cards from "./cards.js";
 import menus from "./menus.js";
@@ -160,7 +160,7 @@ async function loadMembers() {
 
 /* ---------------- 左側欄（電腦版顯示） ---------------- */
 const root = new URL("../../", location.href);
-$("sideList").innerHTML = APPS.map((a) => {
+$("sideList").innerHTML = visibleApps((a) => new URL(a.url, root).pathname === location.pathname).map((a) => {
   const href = new URL(a.url, root), here = href.pathname === location.pathname;
   return `<li><a href="${esc(href.href)}"${here ? ' aria-current="page" class="on"' : ""}><img src="${esc(new URL(a.icon, root).href)}" alt="" width="28" height="28">${esc(a.name)}</a></li>`;
 }).join("");

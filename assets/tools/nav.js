@@ -1,10 +1,10 @@
 // 三個工具頁（計時器／碼表／計算機）共用的左側欄（電腦版顯示）。不需要登入，也不連線 Firebase。
-import { APPS } from "../apps.js";
+import { visibleApps } from "../apps.js";
 import { $, esc } from "./util.js";
 
 export function setupNav() {
   const base = new URL("../../", location.href);
-  $("sideList").innerHTML = APPS.map((a) => {
+  $("sideList").innerHTML = visibleApps().map((a) => {
     const href = new URL(a.url, base);
     const here = href.pathname === location.pathname;
     return `<li><a href="${esc(href.href)}"${here ? ' aria-current="page" class="on"' : ""}><img src="${esc(new URL(a.icon, base).href)}" alt="" width="28" height="28">${esc(a.name)}</a></li>`;

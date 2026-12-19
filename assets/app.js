@@ -1,29 +1,31 @@
 import { firebaseConfig } from "./firebase-config.js";
-import { APPS } from "./apps.js";
+import { visibleApps, setHasFamily } from "./apps.js";
 
 (() => {
   const $ = (id) => document.getElementById(id);
   const sheet = $("sheet"), scroll = $("scroll"), note = $("note");
 
-  $("appGrid").append(...APPS.map(({ name, icon, url, family }) => {
-    const li = document.createElement("li"), a = document.createElement("a"), img = new Image(), label = document.createElement("span");
-    a.href = url;
-    // 需要家庭 ID 的應用程式：已確認尚未綁定家庭時，不進入，改開帳號視窗
-    if (family) a.addEventListener("click", (e) => {
-      if (!profileReady || profile.familyId) return;
-      e.preventDefault();
-      open();
-      say(`請先加入或建立家庭，才能使用「${name}」。`);
+  // 家庭模式（有家庭 ID）才顯示公告欄、生活卡；首頁格子與左側欄共用同一份清單
+  const renderApps = () => {
+    const apps = visibleApps(), grid = $("appGrid"), side = $("sideList");
+    grid.innerHTML = side.innerHTML = "";
+    apps.forEach(({ name, icon, url }) => {
+      const li = document.createElement("li"), a = document.createElement("a"), img = new Image(), label = document.createElement("span");
+      a.href = url;
+      img.src = icon;
+      img.alt = "";
+      img.width = img.height = 64;
+      img.decoding = "async";
+      label.textContent = name;
+      a.append(img, label);
+      li.append(a);
+      grid.append(li);
+      const li2 = li.cloneNode(true), im2 = li2.querySelector("img");
+      im2.width = im2.height = 28;
+      side.append(li2);
     });
-    img.src = icon;
-    img.alt = "";
-    img.width = img.height = 64;
-    img.decoding = "async";
-    label.textContent = name;
-    a.append(img, label);
-    li.append(a);
-    return li;
-  }));
+  };
+  renderApps();
 
   let user = null, mode = "login", api = null, busy = false;
   const say = (t) => { note.textContent = t; };
@@ -41,6 +43,7 @@ import { APPS } from "./apps.js";
     $("wStep").textContent = "步驟 " + wizard;
     if (!user) return;
     $("who").textContent = user.email;
+    $("sideWho").textContent = profile.displayName || user.email;
     $("name").value = profile.displayName || "";
     const has = !!profile.familyId;
     $("hasFamily").hidden = !has;
@@ -62,7 +65,10 @@ import { APPS } from "./apps.js";
     $("wBack").hidden = choice === "done";
   };
   document.querySelectorAll("[data-wfam]").forEach((b) => b.addEventListener("click", () => { wPick(b.dataset.wfam); say(""); }));
-  const showStep = (n) => { wizard = n; wPick(""); render(); open(); say(""); };
+  const showStep = (n) => {
+    wizard = n; wPick(""); render(); open(); say("");
+    if (n === 3) { $("wFamMode").checked = false; $("wFamNext").textContent = "完成"; } // 家庭模式預設關閉
+  };
   const setMode = (m) => {
     mode = m;
     const reg = m === "register";
@@ -78,6 +84,18 @@ import { APPS } from "./apps.js";
   document.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", open));
   document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
   $("close").addEventListener("click", () => sheet.close());
+  // 左側欄（電腦版）：「應用程式」「帳號」點哪個展開哪個；手機版的帳號分頁則直接開帳號視窗
+  const desk = () => matchMedia("(min-width:900px) and (min-height:500px)").matches;
+  const SECS = [["tabApps", "sideList"], ["secAcct", "sideAcct"]];
+  const setSection = (openId) => SECS.forEach(([btn, box]) => {
+    const on = btn === openId;
+    $(btn).setAttribute("aria-expanded", String(on));
+    $(box).hidden = !on;
+  });
+  const toggleSection = (i) => setSection($(SECS[i][0]).getAttribute("aria-expanded") === "true" ? SECS[1 - i][0] : SECS[i][0]);
+  $("tabApps").addEventListener("click", () => { if (desk()) toggleSection(0); });
+  $("secAcct").addEventListener("click", () => { if (desk()) toggleSection(1); else open(); });
+  setSection(location.hash === "#account" ? "secAcct" : "tabApps");
   // 未登入時不能關閉登入視窗
   sheet.addEventListener("cancel", (e) => { if (!user || wizard) e.preventDefault(); });
   sheet.addEventListener("close", () => { if (!user || wizard) open(); });
@@ -137,10 +155,13 @@ import { APPS } from "./apps.js";
     run(async () => { await api.nick(nm); showStep(3); });
   });
   // 步驟 3：家庭模式
-  $("wFamOn").addEventListener("click", () => showStep(4));
-  $("wFamOff").addEventListener("click", () => run(() => api.finish()));
+  const syncFam = () => { $("wFamNext").textContent = $("wFamMode").checked ? "下一步" : "完成"; };
+  $("wFamMode").addEventListener("change", syncFam);
+  $("wFamNext").addEventListener("click", () => {
+    if ($("wFamMode").checked) showStep(4); else run(() => api.finish());
+  });
   // 步驟 4：加入或註冊家庭 ID
-  $("wBack").addEventListener("click", () => showStep(3));
+  $("wBack").addEventListener("click", () => { showStep(3); $("wFamMode").checked = true; syncFam(); });
   $("wJoin").addEventListener("click", () => run(async () => { await api.join($("wJoinId").value); await api.finish(); }));
   $("wCreate").addEventListener("click", () => run(async () => {
     await api.create();
@@ -187,6 +208,8 @@ import { APPS } from "./apps.js";
       }
       profile = { ...data, displayName: u.displayName || data.displayName || "" };
       profileReady = true;
+      setHasFamily(!!profile.familyId);
+      renderApps();
       render();
     };
 
@@ -256,7 +279,7 @@ import { APPS } from "./apps.js";
       user = u;
       profile = {};
       profileReady = false;
-      if (!u) wizard = 0;
+      if (!u) { wizard = 0; setHasFamily(false); renderApps(); }
       render();
       ready();
       if (!u) { open(); return; }
