@@ -17,6 +17,8 @@ import { APPS } from "./apps.js";
     });
     img.src = icon;
     img.alt = "";
+    img.width = img.height = 64;
+    img.decoding = "async";
     label.textContent = name;
     a.append(img, label);
     li.append(a);
@@ -228,4 +230,7 @@ import { APPS } from "./apps.js";
   Promise.race([connect(), timeout])
     .catch((err) => { console.error(err); if (!user) { open(); say("無法連線到登入服務。"); } })
     .finally(() => { hideSplash(); if (location.hash === "#account" && user) open(); }); // 從應用程式頁左側「帳號」進來
+
+  // 離線 / 快取：計時器、碼表、計算機看過一次後，沒網路也能開（永遠先向伺服器確認新版，見 sw.js）
+  if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 })();

@@ -61,14 +61,6 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--tint);outline-offse
 
 
 /* ===== 實用工具：分頁列 ===== */
-#tabs-unused{display:flex;gap:8px;padding:10px calc(14px + var(--right)) 10px calc(14px + var(--left));background:var(--bar);border-bottom:1px solid var(--sep);transition:background .25s}
-.tab{flex:1;min-width:0;min-height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:4px 6px;border-radius:14px;background:var(--fill);color:var(--tint);font-size:15px;font-weight:800}
-.tab .ic{width:20px;height:20px}
-.tab span{white-space:nowrap}
-.tab em{font-style:normal;font-size:12px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums}
-.tab em[hidden]{display:none}
-.tab.on{background:var(--tint);color:var(--on)}
-.tab:active{transform:scale(.96)}
 .pane{max-width:560px;margin:0 auto;padding:16px 0 8px}
 .card{background:var(--card);border-radius:24px;box-shadow:0 2px 10px rgba(20,40,80,.08);padding:16px;margin-bottom:16px}
 @media (prefers-color-scheme:dark){.card{box-shadow:none}}
@@ -211,7 +203,6 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--tint);outline-offse
 
 @media (min-width:900px) and (min-height:500px){
   .pane{max-width:620px}
-  #tabs-unused{padding-left:28px;padding-right:28px}
 }
 @media (max-width:360px){
   .presets{gap:4px}
