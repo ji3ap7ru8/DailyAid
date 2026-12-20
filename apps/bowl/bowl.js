@@ -52,6 +52,7 @@ function statLines(days) {
 }
 
 let curAhead = WINDOW.ahead; // 目前畫面顯示到「今天 + N 天」
+let statOpen = false;        // 欠碗統計：預設收合
 let extraAhead = 0;          // 使用者按「新增一天」後要求的天數
 const dayOffset = (s) => { const [y, m, d] = s.split("-").map(Number); const t = new Date(); return Math.round((new Date(y, m - 1, d) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); };
 const md = (s) => s.slice(5).replace("-", "/");
@@ -118,9 +119,11 @@ function renderMain() {
         </div>
       </div>
       <div class="card info">
-        <h3><i class="fa-solid fa-scale-balanced"></i> 欠碗統計</h3>
-        ${statLines(days)}
-        <div class="statnote">統計範圍：近 ${days.length} 天（含今天與已排定的未來）</div>
+        <button type="button" class="stat-tg" data-a="stat" aria-expanded="${statOpen}"><span><i class="fa-solid fa-scale-balanced"></i> 欠碗統計</span><i data-stat-chev class="fa-solid fa-chevron-down" style="transform:rotate(${statOpen ? 180 : 0}deg)"></i></button>
+        <div class="stat-body${statOpen ? " open" : ""}" data-stat-body><div class="stat-in">
+          ${statLines(days)}
+          <div class="statnote">統計範圍：近 ${days.length} 天（含今天與已排定的未來）</div>
+        </div></div>
         ${syncHtml()}
       </div>
     </div>
@@ -219,6 +222,14 @@ function onClick(e) {
   if (a === "auto") { edit(() => { records = autoSchedule(daysGrid(new Date(), curAhead), clone(records), orderIds()); }); toast("已自動排班"); return; }
   if (a === "reset") { edit(() => { records = clearFuture(daysGrid(new Date(), curAhead), clone(records)); }); toast("已清空未來的安排"); return; }
   if (a === "send") { openSendModal(); return; }
+  if (a === "stat") { // 不重畫整頁，直接切換樣式讓展開 / 收合有動畫
+    statOpen = !statOpen;
+    t.setAttribute("aria-expanded", String(statOpen));
+    const body = root.querySelector("[data-stat-body]"), chev = root.querySelector("[data-stat-chev]");
+    if (body) body.classList.toggle("open", statOpen);
+    if (chev) chev.style.transform = "rotate(" + (statOpen ? 180 : 0) + "deg)";
+    return;
+  }
   if (a === "addday") { edit(() => { extraAhead = Math.min(MAX_AHEAD, curAhead + 1); }); return; }
 }
 
@@ -290,7 +301,7 @@ function mount(el) {
 function unmount() {
   closeSendDialog();
   flush();
-  alive = false; saveState = "idle";
+  alive = false; statOpen = false; saveState = "idle";
   if (offData) { offData(); offData = null; }
   if (root) { root.remove(); root = null; }
   extraAhead = 0;

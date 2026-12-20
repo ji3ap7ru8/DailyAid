@@ -55,7 +55,12 @@ i.fa-solid{font-style:normal}
 .av.none{background:var(--chip);color:var(--sub);font-weight:900;font-size:30px}
 @media (min-width:720px){.av{width:96px;height:96px;font-size:48px}}
 .info{display:flex;flex-direction:column;padding:16px;gap:12px}
-.info h3{font-size:15px;font-weight:900;color:var(--sub)}
+.stat-tg{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:36px;font-size:15px;font-weight:900;color:var(--sub);text-align:left}
+.stat-tg i:last-child{font-size:12px;transition:transform .3s ease}
+.stat-body{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .3s ease,opacity .3s ease}
+.stat-body.open{grid-template-rows:1fr;opacity:1}
+.stat-in{min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+.info{gap:6px}
 .stat{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:var(--chip);font-size:14.5px;font-weight:700;line-height:1.5}
 .stat i{margin-top:3px}
 .stat .owe{color:#ea580c;font-weight:900}
@@ -190,3 +195,21 @@ i.fa-solid{font-style:normal}
 }
 @media (prefers-color-scheme:dark){ body,#col{background:var(--bg)} #side{background:#162033} }
 @media (prefers-reduced-motion:reduce){.mb{transition:none!important}}
+
+/* 手機：今日與未來一行 2 天，卡片縮小 */
+@media (max-width:599px){
+  .days{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .days.hist{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .dc{padding:10px;border-radius:16px}
+  .dh{margin-bottom:8px}
+  .dh b{font-size:15px}.dh b small{margin-left:4px;font-size:11px}
+  .pill{padding:1px 7px;font-size:11px}
+  .task{margin-bottom:8px}
+  .task>span{margin-bottom:4px;font-size:12px}
+  .pick{gap:4px}
+  .mb{min-height:48px;padding:4px 1px;border-radius:11px;border-width:1.5px}
+  .mb .em{font-size:20px}.mb .nm{font-size:10px}
+  .vac{min-height:36px;font-size:12.5px}
+  .addday{min-height:120px}
+}
+@media (prefers-reduced-motion:reduce){.stat-body,.stat-tg i:last-child{transition:none!important}}
