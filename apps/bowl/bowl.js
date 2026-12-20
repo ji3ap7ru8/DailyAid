@@ -32,39 +32,41 @@ const weekday = (s) => { const [y, m, d] = s.split("-").map(Number); return WD[n
 const toast = (msg, ms = 2500) => showNotice({ msg, ms });
 
 // ---------- 畫面 ----------
-// 頁面標題「換誰洗碗」已移到頂部列（components/header.js 的 headerBowlTitle）
+// 版面與公告欄相同：全寬、依螢幕寬度自動調整欄數（手機 1~2 欄、平板與電腦多欄），不再固定手機直向窄欄。
 
 function statLines(days) {
   const order = chores().map((m) => m.id);
   const t = tally(days, records, order);
   const line = (task, icon, label) => {
     const o = owed(t[task], order);
-    if (o.state === "none") return `${icon} ${label}：尚無安排`;
-    if (o.state === "even") return `${icon} ${label}平衡（各 ${o.each} 次）`;
-    const counts = order.map((id) => `${byId(id).emoji} ${t[task][id]}`).join(" vs ");
-    return `${icon} ${o.owers.map(who).join("、")} 欠 <span class="font-black text-orange-600">${o.diff} 次</span> ${label}（${counts}）`;
+    let txt;
+    if (o.state === "none") txt = `${label}：尚無安排`;
+    else if (o.state === "even") txt = `${label}平衡（各 ${o.each} 次）`;
+    else {
+      const counts = order.map((id) => `${byId(id).emoji} ${t[task][id]}`).join(" vs ");
+      txt = `${o.owers.map(who).join("、")} 欠 <span class="owe">${o.diff} 次</span> ${label}（${counts}）`;
+    }
+    return `<div class="stat">${icon}<span>${txt}</span></div>`;
   };
-  return `<div>${line("clear", ICON.clear, "收碗")}</div><div>${line("wash", ICON.wash, "洗碗")}</div>`;
+  return line("clear", ICON.clear, "收碗") + line("wash", ICON.wash, "洗碗");
 }
 
 let curAhead = WINDOW.ahead; // 目前畫面顯示到「今天 + N 天」
-let statOpen = false; // 欠碗統計：預設收合，點標題列展開
-let scrollLaterEnd = false;
 let extraAhead = 0;          // 使用者按「新增一天」後要求的天數
 const dayOffset = (s) => { const [y, m, d] = s.split("-").map(Number); const t = new Date(); return Math.round((new Date(y, m - 1, d) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); };
+const md = (s) => s.slice(5).replace("-", "/");
 
-const avatarDot = (id, off, size = "w-14 h-14 text-3xl") => {
+const avatar = (id, off) => {
   const m = id && byId(id);
-  if (off) return `<span class="${size} rounded-full flex items-center justify-center" style="background:${VACATION_COLOR}26;box-shadow:0 0 0 3px ${VACATION_COLOR}">🏖️</span>`;
-  if (!m) return `<span class="${size} rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-700 text-slate-400 font-black">?</span>`;
-  return `<span class="${size} rounded-full flex items-center justify-center bg-white dark:bg-slate-700" style="box-shadow:0 0 0 3px ${m.color}">${m.emoji}</span>`;
+  if (off) return `<span class="av" style="--c:${VACATION_COLOR}">🏖️</span>`;
+  if (!m) return `<span class="av none">?</span>`;
+  return `<span class="av" style="--c:${m.color}">${m.emoji}</span>`;
 };
 
 const SAVE_TXT = { idle: "", pending: "（待保存…）", saving: "（保存中…）", saved: "（已保存 ✓）", error: "（保存失敗，稍後自動重試）" };
-function noticeHtml() {
-  const base = "mx-1 mb-3 text-xs font-bold leading-relaxed rounded-xl px-3 py-2";
-  if (!bowlApi.synced()) return `<p class="${base} bg-amber-100/80 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200"><i class="fa-solid fa-triangle-exclamation"></i> 尚未連上伺服器 Firebase：目前只暫存在此畫面，重新整理會清除。</p>`;
-  return `<p class="${base} bg-white/60 dark:bg-slate-700/60 text-slate-600 dark:text-slate-300"><i class="fa-solid fa-cloud-arrow-up theme-text-primary"></i> 數據會 1.5 秒自動保存至伺服器。<span class="${saveState === "error" ? "text-red-600" : "theme-text-primary"}">${SAVE_TXT[saveState]}</span></p>`;
+function syncHtml() {
+  if (!bowlApi.synced()) return `<p class="sync warn"><i class="fa-solid fa-triangle-exclamation"></i><span>尚未連上伺服器 Firebase：目前只暫存在此畫面，重新整理會清除。</span></p>`;
+  return `<p class="sync"><i class="fa-solid fa-cloud-arrow-up okc"></i><span>數據會 1.5 秒自動保存至伺服器。<span class="${saveState === "error" ? "err" : "okc"}">${SAVE_TXT[saveState]}</span></span></p>`;
 }
 
 function renderMain() {
@@ -73,92 +75,71 @@ function renderMain() {
   const days = daysGrid(new Date(), curAhead);
   const todayStr = days.find((d) => d.offset === 0).dateStr;
   const td = records[todayStr] || { clear: null, wash: null, off: false };
-  const heroColor = td.off ? VACATION_COLOR : td.clear ? colorOf(td.clear) : "var(--primary-color)";
   const rec = (s) => records[s] || { clear: null, wash: null, off: false };
-  // 日期標題：日期與星期各自不換行；窄螢幕（今日與未來 2 日一排三張）放不下時，標籤自動掉到下一行並靠左，不會把字擠成直排
-  const dateHead = (dateStr, badge) => `<div class="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 mb-2"><span class="whitespace-nowrap text-sm font-black text-slate-800 dark:text-slate-100">${dateStr.slice(5)}<span class="ml-1 text-xs font-bold text-slate-500 dark:text-slate-400">週${weekday(dateStr)}</span></span>${badge}</div>`;
-  const pill = (t, cls) => `<span class="whitespace-nowrap shrink-0 text-[0.65rem] font-black px-1.5 py-0.5 rounded-md ${cls}">${t}</span>`;
+  const dateHead = (dateStr, badge) => `<div class="dh"><b>${md(dateStr)}<small>週${weekday(dateStr)}</small></b>${badge}</div>`;
 
   // 歷史：唯讀
   const histCard = ({ dateStr }) => {
     const r = rec(dateStr);
-    const line = (v, icon) => `<div class="flex items-center justify-center gap-1.5 py-1.5 text-sm font-black text-slate-700 dark:text-slate-200">${icon} ${r.off ? "🏖️ 休假" : v ? who(v) : `<span class="text-slate-400 font-bold">無紀錄</span>`}</div>`;
-    return `<div class="snap-start shrink-0 w-[8.25rem] rounded-2xl p-2.5 bg-white/75 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700" style="${r.off ? `background-image:linear-gradient(${VACATION_COLOR}1f,${VACATION_COLOR}1f)` : r.clear ? `background-image:linear-gradient(${colorOf(r.clear)}14,${colorOf(r.clear)}14)` : ""}">
-      ${dateHead(dateStr, pill("歷史", "bg-slate-200 dark:bg-slate-600 text-slate-600 dark:text-slate-200"))}${line(r.clear, ICON.clear)}${line(r.wash, ICON.wash)}</div>`;
+    const tint = r.off ? `${VACATION_COLOR}1f` : r.clear ? `${colorOf(r.clear)}14` : "";
+    const line = (v, icon) => `<div class="ln">${icon} ${r.off ? "🏖️ 休假" : v ? who(v) : `<span class="none">無紀錄</span>`}</div>`;
+    return `<div class="hc" style="${tint ? `--t:${tint}` : ""}">${dateHead(dateStr, `<span class="pill old">歷史</span>`)}${line(r.clear, ICON.clear)}${line(r.wash, ICON.wash)}</div>`;
   };
 
   // 今日與未來：可編輯
-  const editCard = ({ dateStr, offset }, w = "") => {
+  const editCard = ({ dateStr, offset }) => {
     const r = rec(dateStr), today = offset === 0;
     const tint = r.off ? `${VACATION_COLOR}26` : r.clear ? `${colorOf(r.clear)}1a` : "";
-    const badge = today ? pill("今日", "theme-bg-primary text-white") : pill("未來", "bg-emerald-500 text-white");
+    const badge = today ? `<span class="pill now">今日</span>` : `<span class="pill fut">未來</span>`;
     const row = (task, icon, label) => `
-      <div class="mb-2"><div class="text-xs font-black text-slate-500 dark:text-slate-400 mb-1">${icon} ${label}</div>
-        <div class="flex flex-wrap gap-1">${chores().map((m) => {
+      <div class="task"><span>${icon} ${label}</span>
+        <div class="pick">${chores().map((m) => {
           const on_ = r[task] === m.id;
-          return `<button data-a="set" data-date="${dateStr}" data-task="${task}" data-id="${m.id}" ${r.off ? "disabled" : ""} aria-pressed="${on_}" aria-label="${label} ${esc(m.name)}"
-            class="flex-1 min-w-[2.2rem] py-2 rounded-lg text-lg font-black shadow-sm transition active:scale-95 ${r.off ? "opacity-35 bg-slate-200 dark:bg-slate-700" : on_ ? "text-white" : "bg-white dark:bg-slate-700"}" style="${on_ ? `background:${m.color}` : ""}">${m.emoji}</button>`;
+          return `<button type="button" class="mb${on_ ? " on" : ""}" data-a="set" data-date="${dateStr}" data-task="${task}" data-id="${m.id}" ${r.off ? "disabled" : ""} aria-pressed="${on_}" aria-label="${label} ${esc(m.name)}" style="--c:${m.color}"><span class="em">${m.emoji}</span><span class="nm">${esc(m.name)}</span></button>`;
         }).join("")}</div></div>`;
-    return `<div class="${w} rounded-2xl p-2.5 ${today ? "border-2 theme-border-primary" : "border-[1.5px] border-slate-200 dark:border-slate-700"} bg-white dark:bg-slate-800" style="${tint ? `background-image:linear-gradient(${tint},${tint})` : ""}">
+    return `<div class="dc${today ? " today" : ""}" style="${tint ? `--t:${tint}` : ""}">
       ${dateHead(dateStr, badge)}${row("clear", ICON.clear, "收碗")}${row("wash", ICON.wash, "洗碗")}
-      <button data-a="vac" data-date="${dateStr}" class="w-full py-2 rounded-lg text-xs font-black ${r.off ? "text-white" : "border border-dashed border-slate-300 dark:border-slate-500 text-slate-600 dark:text-slate-300 bg-white/70 dark:bg-slate-700/60"}" style="${r.off ? `background:${VACATION_COLOR}` : ""}">${r.off ? "🏖️ 已休假" : "🏖️ 休假"}</button></div>`;
+      <button type="button" data-a="vac" data-date="${dateStr}" class="vac${r.off ? " on" : ""}">${r.off ? "🏖️ 已休假" : "🏖️ 休假"}</button></div>`;
   };
 
-  const hist = days.filter((d) => d.offset < 0);
-  const near = days.filter((d) => d.offset >= 0 && d.offset <= 2);
-  const later = days.filter((d) => d.offset >= 3);
-  const arrow = (k, dir, ic) => `<button data-a="scroll" data-k="${k}" data-dir="${dir}" aria-label="${dir < 0 ? "往左" : "往右"}" class="w-7 h-7 rounded-full bg-white/80 dark:bg-slate-700 theme-text-primary text-xs shadow-sm active:scale-90"><i class="fa-solid ${ic}"></i></button>`;
-  const section = (icon, title, hint, k) => `<div class="flex items-center justify-between mx-1 mt-5 mb-2"><h3 class="text-sm font-black text-slate-700 dark:text-slate-200"><i class="${icon} theme-text-primary"></i> ${title}</h3>${k ? `<span class="flex items-center gap-1.5"><span class="text-[0.7rem] font-bold text-slate-400 mr-1">${hint}</span>${arrow(k, -1, "fa-chevron-left")}${arrow(k, 1, "fa-chevron-right")}</span>` : `<span class="text-[0.7rem] font-bold text-slate-400">${hint}</span>`}</div>`;
+  const hist = days.filter((d) => d.offset < 0).reverse(); // 最近的在前面
+  const future = days.filter((d) => d.offset >= 0);
   const canAdd = curAhead < MAX_AHEAD;
 
-  return `<div class="pt-1"></div>
-    ${noticeHtml()}
-    <div class="rounded-3xl overflow-hidden bg-white/90 dark:bg-slate-800/90 soft-shadow-sm border border-white dark:border-slate-700">
-      <div class="flex items-center justify-between px-4 py-2.5 text-white" style="background:linear-gradient(135deg,var(--primary-color),var(--primary-dark))">
-        <span class="text-base font-black"><i class="fa-solid fa-thumbtack"></i> 今日執勤</span>
-        <button type="button" data-a="send" class="ml-auto mr-2 text-xs font-black bg-white text-emerald-700 px-3 py-1 rounded-full active:scale-95"><i class="fa-solid fa-paper-plane"></i> 發送</button>
-        <span class="text-xs font-black bg-white/25 px-2.5 py-1 rounded-full">${todayStr.slice(5)} 週${weekday(todayStr)}</span>
-      </div>
-      <div class="grid grid-cols-2 divide-x divide-slate-200 dark:divide-slate-700 px-2 py-4 text-center">
-        ${[["clear", `${ICON.clear} 收碗`], ["wash", `${ICON.wash} 洗碗`]].map(([k, l]) => `<div class="flex flex-col items-center gap-2"><div class="text-xs font-black text-slate-500 dark:text-slate-400">${l}</div>${avatarDot(td[k], td.off)}<div class="text-lg font-black" style="color:${td.off ? VACATION_COLOR : td[k] ? colorOf(td[k]) : "#94a3b8"}">${td.off ? "休假" : td[k] && byId(td[k]) ? esc(byId(td[k]).name) : "尚未安排"}</div></div>`).join("")}
-      </div>
-      <div class="border-t border-dashed border-slate-300 dark:border-slate-600" style="background:color-mix(in srgb, var(--primary-light) 40%, transparent)">
-        <button data-a="stat" aria-expanded="${statOpen}" class="w-full flex items-center justify-between px-4 py-2.5 text-sm font-black text-slate-600 dark:text-slate-300"><span><i class="fa-solid fa-scale-balanced theme-text-primary"></i> 欠碗統計</span><i data-stat-chev class="fa-solid fa-chevron-down text-xs text-slate-400" style="transition:transform .3s ease;transform:rotate(${statOpen ? 180 : 0}deg)"></i></button>
-        <div data-stat-body style="display:grid;grid-template-rows:${statOpen ? "1fr" : "0fr"};opacity:${statOpen ? 1 : 0};transition:grid-template-rows .3s ease,opacity .3s ease">
-          <div style="overflow:hidden;min-height:0"><div class="px-4 pb-3 text-sm font-bold text-slate-600 dark:text-slate-300 text-center space-y-1">
-            ${statLines(days)}
-            <div class="text-xs font-medium text-slate-400">統計範圍：近 ${days.length} 天（含今天與已排定的未來）</div>
-          </div></div>
+  return `<div class="top">
+      <div class="card">
+        <div class="duty-hd">
+          <b><i class="fa-solid fa-thumbtack"></i> 今日執勤</b>
+          <span class="chip">${md(todayStr)} 週${weekday(todayStr)}</span>
+          <button type="button" class="sendbtn" data-a="send"><i class="fa-solid fa-paper-plane"></i> 發送</button>
         </div>
+        <div class="duty">
+          ${[["clear", `${ICON.clear} 收碗`], ["wash", `${ICON.wash} 洗碗`]].map(([k, l]) => `<div><div class="lb">${l}</div>${avatar(td[k], td.off)}<div class="nm" style="color:${td.off ? VACATION_COLOR : td[k] && byId(td[k]) ? colorOf(td[k]) : "var(--sub)"}">${td.off ? "休假" : td[k] && byId(td[k]) ? esc(byId(td[k]).name) : "尚未安排"}</div></div>`).join("")}
+        </div>
+      </div>
+      <div class="card info">
+        <h3><i class="fa-solid fa-scale-balanced"></i> 欠碗統計</h3>
+        ${statLines(days)}
+        <div class="statnote">統計範圍：近 ${days.length} 天（含今天與已排定的未來）</div>
+        ${syncHtml()}
       </div>
     </div>
 
-    ${section("fa-solid fa-clock-rotate-left", `歷史 ${WINDOW.back} 日`, "左右滑動查看・不可修改", "hist")}
-    <div class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-3.5 px-3.5 cursor-grab select-none" data-scroll="hist">${hist.map(histCard).join("")}</div>
+    <div class="tools">
+      <button type="button" class="pri" data-a="auto"><i class="fa-solid fa-bolt"></i> 自動排班</button>
+      <button type="button" class="sec" data-a="reset"><i class="fa-solid fa-rotate-left"></i> 重設未來</button>
+    </div>
 
-    ${section("fa-solid fa-pen-to-square", "今日與未來 2 日", "可編輯")}
-    <div class="grid grid-cols-3 gap-2.5">${near.map(editCard).join("")}</div>
+    <div class="sh"><h2><i class="fa-solid fa-pen-to-square"></i>今日與未來</h2><span>點頭像指派・可編輯</span></div>
+    <div class="days">${future.map(editCard).join("")}${canAdd ? `<button type="button" data-a="addday" class="addday"><i class="fa-solid fa-plus"></i>新增一天</button>` : ""}</div>
 
-    ${section("fa-solid fa-calendar-plus", "之後的日子", "左右滑動・可編輯・可新增", "later")}
-    <div class="flex gap-2.5 overflow-x-auto no-scrollbar pb-1 -mx-3.5 px-3.5 cursor-grab" data-scroll="later">${later.map((d) => editCard(d, "shrink-0 w-[8.25rem]")).join("")}${canAdd ? `<button data-a="addday" class="shrink-0 w-[8.25rem] min-h-[8rem] rounded-2xl border-2 border-dashed theme-border-primary theme-text-primary bg-white/50 dark:bg-slate-800/50 flex flex-col items-center justify-center gap-1 font-black text-sm active:scale-95 transition"><i class="fa-solid fa-plus text-xl"></i>新增一天</button>` : ""}</div>
-
-    <div class="flex gap-2.5 mt-6 pb-24">
-      <button data-a="auto" class="flex-1 py-3.5 rounded-2xl theme-bg-primary text-white text-base font-black soft-shadow-sm active:scale-95 transition"><i class="fa-solid fa-bolt"></i> 自動排班</button>
-      <button data-a="reset" class="flex-1 py-3.5 rounded-2xl bg-slate-300 dark:bg-slate-600 text-slate-800 dark:text-slate-100 text-base font-black active:scale-95 transition"><i class="fa-solid fa-rotate-left"></i> 重設未來</button>
-    </div>`;
+    <div class="sh"><h2><i class="fa-solid fa-clock-rotate-left"></i>歷史 ${WINDOW.back} 日</h2><span>不可修改</span></div>
+    <div class="days hist">${hist.map(histCard).join("")}</div>`;
 }
 
 function render() {
   if (!root) return;
-  const pos = {};
-  root.querySelectorAll("[data-scroll]").forEach((el) => { pos[el.dataset.scroll] = el.scrollLeft; });
-  root.querySelector("[data-view]").innerHTML = renderMain();
-  root.querySelectorAll("[data-scroll]").forEach((el) => {
-    const k = el.dataset.scroll;
-    if (k === "hist" && pos.hist === undefined) el.scrollLeft = el.scrollWidth; // 歷史列第一次停在最近（昨天）
-    else if (pos[k] !== undefined) el.scrollLeft = pos[k];
-  });
-  if (scrollLaterEnd) { const el = root.querySelector('[data-scroll="later"]'); if (el) el.scrollTo({ left: el.scrollWidth, behavior: "smooth" }); scrollLaterEnd = false; }
+  root.innerHTML = renderMain();
 }
 
 // ---------- 資料與事件 ----------
@@ -238,16 +219,7 @@ function onClick(e) {
   if (a === "auto") { edit(() => { records = autoSchedule(daysGrid(new Date(), curAhead), clone(records), orderIds()); }); toast("已自動排班"); return; }
   if (a === "reset") { edit(() => { records = clearFuture(daysGrid(new Date(), curAhead), clone(records)); }); toast("已清空未來的安排"); return; }
   if (a === "send") { openSendModal(); return; }
-  if (a === "stat") { // 不重畫整頁，直接改樣式讓 CSS 動畫生效（展開 / 收合有滑動與淡入淡出）
-    statOpen = !statOpen;
-    t.setAttribute("aria-expanded", String(statOpen));
-    const body = root.querySelector("[data-stat-body]"), chev = root.querySelector("[data-stat-chev]");
-    if (body) { body.style.gridTemplateRows = statOpen ? "1fr" : "0fr"; body.style.opacity = statOpen ? "1" : "0"; }
-    if (chev) chev.style.transform = `rotate(${statOpen ? 180 : 0}deg)`;
-    return;
-  }
-  if (a === "addday") { scrollLaterEnd = true; edit(() => { extraAhead = Math.min(MAX_AHEAD, curAhead + 1); }); return; }
-  if (a === "scroll") { const el = root.querySelector(`[data-scroll="${d.k}"]`); if (el) el.scrollBy({ left: Number(d.dir) * 270, behavior: "smooth" }); return; }
+  if (a === "addday") { edit(() => { extraAhead = Math.min(MAX_AHEAD, curAhead + 1); }); return; }
 }
 
 // ---------- 發送今日執勤到 LINE（經 Google Apps Script 中繼站）----------
@@ -309,25 +281,8 @@ function openSendModal() {
 function mount(el) {
   alive = true;
   root = document.createElement("div");
-  root.className = "px-3.5 pb-6";
-  root.innerHTML = `<div data-view></div>`;
   el.appendChild(root);
   root.addEventListener("click", onClick);
-  // 電腦版：滑鼠按住拖曳也能左右捲動（手機用觸控原生捲動）
-  let drag = null, moved = false;
-  root.addEventListener("pointerdown", (e) => {
-    const el = e.pointerType === "mouse" && e.button === 0 && e.target.closest("[data-scroll]");
-    if (!el || e.target.closest("button")) return;
-    drag = { el, x: e.clientX, left: el.scrollLeft }; moved = false;
-  });
-  root.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x;
-    if (Math.abs(dx) > 4) moved = true;
-    if (moved) drag.el.scrollLeft = drag.left - dx;
-  });
-  const endDrag = () => { drag = null; };
-  root.addEventListener("pointerup", endDrag); root.addEventListener("pointerleave", endDrag); root.addEventListener("pointercancel", endDrag);
   offData = onBowlChange(() => { if (alive) reload(); }); // 伺服器同步 / 其他家人修改時即時更新
   reload();
 }
@@ -335,7 +290,7 @@ function mount(el) {
 function unmount() {
   closeSendDialog();
   flush();
-  alive = false; statOpen = false; saveState = "idle";
+  alive = false; saveState = "idle";
   if (offData) { offData(); offData = null; }
   if (root) { root.remove(); root = null; }
   extraAhead = 0;
@@ -364,58 +319,38 @@ function showState(msg, action) {
 
 /* ---- ︙ 換誰洗碗設定（右側滑出；成員權限 = 綁定同一個家庭 ID 的家庭成員名單，只能查看） ---- */
 const panelHtml = `
-  <div id="bowlOptionsPage" class="translate-x-full absolute top-0 bottom-0 right-0 w-[91%] bg-[#fcfbf9] dark:bg-slate-900 rounded-l-[36px] z-50 flex flex-col soft-shadow-lg border-l border-slate-200/60 dark:border-slate-800 transition-transform duration-300 ease-out overflow-hidden" aria-hidden="true">
-    <div class="pt-5 pb-3 px-5 border-b border-slate-200/60 dark:border-slate-800 flex items-center justify-between shrink-0 select-none">
-      <div class="flex items-center gap-2">
-        <i class="fa-solid fa-ellipsis-vertical text-base theme-text-primary"></i>
-        <h1 class="text-base font-black text-slate-800 dark:text-slate-100 tracking-wider">換誰洗碗設定</h1>
-      </div>
-      <div class="flex items-center gap-2">
-        <a href="../../#family" title="家庭設定" class="w-9 h-9 rounded-full bg-slate-200/60 dark:bg-slate-800 hover:bg-slate-300/70 theme-text-primary flex items-center justify-center transition-all active:scale-90">
-          <i class="fa-solid fa-gear text-base"></i>
-        </a>
-        <button type="button" data-a="close-options" title="關閉設定" class="w-9 h-9 rounded-full bg-slate-200/60 dark:bg-slate-800 hover:bg-rose-100 hover:text-rose-600 text-slate-600 dark:text-slate-300 flex items-center justify-center transition-all active:scale-90">
-          <i class="fa-solid fa-xmark text-lg"></i>
-        </button>
-      </div>
+  <aside id="bowlOptionsPage" class="drawer" aria-hidden="true" aria-label="換誰洗碗設定">
+    <div class="dr-hd">
+      <h2><i class="fa-solid fa-ellipsis-vertical"></i>換誰洗碗設定</h2>
+      <a class="rb" href="../../#family" title="家庭設定" aria-label="家庭設定"><i class="fa-solid fa-gear"></i></a>
+      <button type="button" class="rb" data-a="close-options" title="關閉設定" aria-label="關閉設定"><i class="fa-solid fa-xmark"></i></button>
     </div>
-    <div class="flex-1 overflow-y-auto px-4 py-4 space-y-4 no-scrollbar pb-12">
-      <div class="setting-card bg-white dark:bg-slate-800 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 soft-shadow-sm overflow-hidden transition-all">
-        <button type="button" id="bmTrigger" aria-expanded="false" aria-controls="contentBMembers" class="w-full p-4 flex items-center justify-between text-left hover:bg-slate-50/50 dark:hover:bg-slate-700/30 transition-colors">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl theme-bg-light theme-text-primary flex items-center justify-center text-base font-bold shrink-0"><i class="fa-solid fa-user-gear"></i></div>
-            <div>
-              <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100">成員權限</h3>
-              <p class="text-[10px] text-slate-400 dark:text-slate-400 mt-0.5">可進入的家庭成員（僅供查看）</p>
-            </div>
-          </div>
-          <i class="fa-solid fa-chevron-down text-xs text-slate-400 acc-arrow"></i>
+    <div class="dr-bd">
+      <div class="acc-card">
+        <button type="button" id="bmTrigger" class="acc-trg" aria-expanded="false" aria-controls="contentBMembers">
+          <span class="ico"><i class="fa-solid fa-user-gear"></i></span>
+          <span class="tx"><h3>成員權限</h3><p>可進入的家庭成員（僅供查看）</p></span>
+          <i class="fa-solid fa-chevron-down acc-arrow"></i>
         </button>
         <div id="contentBMembers" class="acc-body">
           <div class="acc-inner">
-            <div id="bowlMembersBody" class="px-4 pb-4 pt-3 border-t border-slate-100 dark:border-slate-700/60 space-y-3">
-              <p class="text-[10px] text-slate-400 leading-relaxed text-center py-4">讀取中…</p>
-            </div>
+            <div id="bowlMembersBody" class="acc-in"><p class="center-note">讀取中…</p></div>
           </div>
         </div>
       </div>
     </div>
-  </div>`;
+  </aside>`;
 
 let famMembers = null, famMembersBusy = false;
 function renderFamMembers() {
   const box = $("bowlMembersBody");
   if (!box) return;
-  const intro = `<p class="text-[10px] text-slate-400 leading-relaxed">只有綁定這個家庭 ID 的帳號才能進入「換誰洗碗」。這裡只能查看，家人請到「家庭設定」加入或退出。</p>`;
-  const note = (t) => `<p class="text-xs font-bold text-slate-500 text-center py-3 leading-relaxed">${t}</p>`;
+  const intro = `<p class="hint">只有綁定這個家庭 ID 的帳號才能進入「換誰洗碗」。這裡只能查看，家人請到「家庭設定」加入或退出。</p>`;
+  const note = (t) => `<p class="center-note">${t}</p>`;
   if (!famMembers) { box.innerHTML = intro + note(famMembersBusy ? "讀取中…" : "讀取失敗，請稍後再開啟。"); return; }
   if (!famMembers.length) { box.innerHTML = intro + note("找不到家庭成員。"); return; }
-  box.innerHTML = intro + `<p class="text-[10px] font-bold text-slate-400">可進入的成員（${famMembers.length}）</p><div class="space-y-1.5">` + famMembers.map((m) => `
-    <div class="flex items-center gap-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-700/40 px-2.5 py-2">
-      <span class="w-8 h-8 rounded-lg theme-bg-light flex items-center justify-center shrink-0"><i class="fa-solid fa-user text-sm theme-text-primary"></i></span>
-      <span class="flex-1 min-w-0 text-xs font-bold text-slate-700 dark:text-slate-200 truncate">${esc(m.name)}${m.me ? ' <span class="text-[10px] font-bold text-slate-400">（你）</span>' : ""}</span>
-      ${m.owner ? '<span class="text-[10px] font-bold text-slate-400">建立者</span>' : ""}
-    </div>`).join("") + "</div>";
+  box.innerHTML = intro + `<p class="hint">可進入的成員（${famMembers.length}）</p>` + famMembers.map((m) => `
+    <div class="mem"><span class="ico"><i class="fa-solid fa-user"></i></span><span class="n">${esc(m.name)}${m.me ? " <small>（你）</small>" : ""}</span>${m.owner ? "<small>建立者</small>" : ""}</div>`).join("");
 }
 async function loadFamMembers() {
   if (!db || !famId || famMembersBusy) return;
@@ -433,12 +368,9 @@ let optionsOpen = false;
 function setOptions(open) {
   optionsOpen = open;
   const page = $("bowlOptionsPage"), bd = $("backdrop");
-  page.classList.toggle("translate-x-0", open);
-  page.classList.toggle("translate-x-full", !open);
+  page.classList.toggle("open", open);
   page.setAttribute("aria-hidden", String(!open));
-  bd.classList.toggle("pointer-events-none", !open);
-  bd.classList.toggle("opacity-0", !open);
-  bd.classList.toggle("opacity-100", open);
+  bd.classList.toggle("show", open);
   if (open) {
     $("bmTrigger").setAttribute("aria-expanded", "true"); // 打開時先展開「成員權限」
     $("contentBMembers").classList.add("is-open");
