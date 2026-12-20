@@ -21,7 +21,7 @@ export const setHasFamily = (on) => { try { if (on) localStorage.setItem(FAMILY_
 const ORDER_KEY = "dailyaid.order";
 export const getOrder = () => { try { const v = JSON.parse(localStorage.getItem(ORDER_KEY) || "null"); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
 export const setOrder = (list) => { try { if (list && list.length) localStorage.setItem(ORDER_KEY, JSON.stringify(list)); else localStorage.removeItem(ORDER_KEY); } catch (e) { /* 無痕模式 */ } };
-// 用戶名：首頁讀到帳號資料後記在本機，各頁左側「帳號」展開時顯示
+// 使用名稱：首頁讀到帳號資料後記在本機，各頁左側欄「Hi~ 名稱」顯示
 const NAME_KEY = "dailyaid.name";
 export const getName = () => { try { return localStorage.getItem(NAME_KEY) || ""; } catch (e) { return ""; } };
 export const setName = (n) => { try { if (n) localStorage.setItem(NAME_KEY, n); else localStorage.removeItem(NAME_KEY); } catch (e) { /* 無痕模式 */ } };
@@ -30,12 +30,39 @@ export const visibleApps = (keep) => {
   const rank = (a) => { const i = o.indexOf(a.url); return i < 0 ? 1e6 + APPS.indexOf(a) : i; }; // 沒排過的（新功能）接在最後
   return APPS.filter((a) => !a.family || hasFamily() || (keep && keep(a))).sort((x, y) => rank(x) - rank(y));
 };
-// 各頁左側「帳號」展開時的用戶名（首頁與公告欄、生活卡自己會再更新）
-const fillWho = () => {
-  const el = document.getElementById("acctWho");
-  if (!el || el.firstChild) return;
-  const b = document.createElement("b");
-  b.textContent = getName() || "使用者";
-  el.append(b);
+// 大頭貼：只能存「圖片直接連結」（Firebase 免費方案不能存圖片檔），存在個人帳號 users/{uid}.photoURL，本機也留一份讓各頁立即顯示
+const PHOTO_KEY = "dailyaid.photo";
+export const okPhoto = (u) => /^https?:\/\/\S+$/i.test(u || "");
+export const getPhoto = () => { try { const v = localStorage.getItem(PHOTO_KEY) || ""; return okPhoto(v) ? v : ""; } catch (e) { return ""; } };
+export const setPhoto = (u) => { try { if (okPhoto(u)) localStorage.setItem(PHOTO_KEY, u); else localStorage.removeItem(PHOTO_KEY); } catch (e) { /* 無痕模式 */ } };
+// 把元素畫成圓形大頭貼；沒有圖片（或圖片載入失敗）就顯示名稱第一個字
+export const paintAvatar = (el, px, name, photo) => {
+  el.style.cssText = "flex:none;width:" + px + "px;height:" + px + "px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--tint,#2F62B8);color:var(--on,#fff);font-weight:800;line-height:1;font-size:" + Math.round(px * 0.45) + "px";
+  el.textContent = "";
+  const letter = () => { el.textContent = Array.from(name || "?")[0]; };
+  if (!okPhoto(photo)) { letter(); return; }
+  const img = new Image();
+  img.alt = "";
+  img.decoding = "async";
+  img.referrerPolicy = "no-referrer";
+  img.style.cssText = "width:100%;height:100%;object-fit:cover;display:block;border-radius:0";
+  img.onerror = letter;
+  img.src = photo;
+  el.append(img);
 };
-if (typeof document !== "undefined") { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fillWho); else fillWho(); }
+// 各頁左側欄最上方：「Hi~ 名稱」＋大頭貼
+export const renderBrand = () => {
+  if (typeof document === "undefined") return;
+  const name = getName() || "使用者", photo = getPhoto();
+  Array.prototype.forEach.call(document.querySelectorAll(".brand"), (el) => {
+    const av = document.createElement("span"), t = document.createElement("span");
+    paintAvatar(av, 40, name, photo);
+    t.style.cssText = "min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    t.textContent = "Hi~ " + name;
+    el.textContent = "";
+    el.style.minWidth = "0";
+    el.append(av, t);
+  });
+};
+export const setBrand = (name, photo) => { setName(name); setPhoto(photo); renderBrand(); };
+if (typeof document !== "undefined") { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", renderBrand); else renderBrand(); }

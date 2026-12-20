@@ -1,5 +1,5 @@
 import { firebaseConfig } from "../../assets/firebase-config.js";
-import { visibleApps } from "../../assets/apps.js";
+import { visibleApps, setBrand } from "../../assets/apps.js";
 import { $, esc, ic, toast, modal, fixImgs } from "./util.js";
 import cards from "./cards.js";
 import menus from "./menus.js";
@@ -202,7 +202,7 @@ async function boot() {
   const snap = await F.getDoc(F.doc(db, "users", uid));
   const prof = snap.data() || {};
   nick = user.displayName || prof.displayName || (user.email || "").split("@")[0] || "家人";
-  $("acctWho").innerHTML = `<b>${esc(nick)}</b>`;
+  setBrand(user.displayName || prof.displayName || "", prof.photoURL || "");
   $("logoutBtn").disabled = false;
   famId = prof.familyId || "";
   if (!famId) { // 必須綁定家庭 ID 才能使用

@@ -1,5 +1,5 @@
 import { firebaseConfig } from "./firebase-config.js";
-import { visibleApps, setHasFamily, getOrder, setOrder, setName } from "./apps.js";
+import { visibleApps, setHasFamily, getOrder, setOrder, setName, getName, getPhoto, setPhoto, paintAvatar, renderBrand, okPhoto } from "./apps.js";
 
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -92,7 +92,7 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName } from "./apps.j
   });
 
   let user = null, mode = "login", api = null, busy = false;
-  const say = (t) => { note.textContent = t; };
+  const say = (t) => { note.textContent = t; if (t && note.scrollIntoView) note.scrollIntoView({ block: "nearest" }); };
   // 懸浮載入動畫：計數式，登入＋讀取帳號資料等連續動作期間只會亮一個；放在視窗內才不會被 dialog 蓋住
   let hudN = 0;
   const placeHud = () => { if (hudN) ($("sheet").open ? sheet : document.body).append($("hud")); };
@@ -101,23 +101,48 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName } from "./apps.j
     $("hud").hidden = !hudN;
     placeHud();
   };
-  const open = () => {
-    if (!sheet.open) { say(""); sheet.showModal(); placeHud(); }
+  let view = "account"; // 視窗內容：account 帳號（家庭）／settings 用戶設定
+  const open = (v) => {
+    view = v === "settings" ? "settings" : "account";
+    if (sheet.open) { render(); return; }
+    say(""); render(); sheet.showModal(); placeHud();
   };
-  sheet.addEventListener("close", placeHud);
+  sheet.addEventListener("close", () => { view = "account"; placeHud(); });
   let profile = {}, profileReady = false;
+  // 首頁右上角：有大頭貼就顯示大頭貼，沒有就維持原本的人像圖示
+  const topBtn = document.querySelector(".avatar"), topSvg = topBtn.innerHTML;
+  const paintTop = () => {
+    const ph = getPhoto();
+    if (!ph) { topBtn.innerHTML = topSvg; topBtn.style.overflow = ""; return; }
+    topBtn.style.overflow = "hidden";
+    const img = new Image();
+    img.alt = "";
+    img.referrerPolicy = "no-referrer";
+    img.style.cssText = "width:100%;height:100%;object-fit:cover;display:block";
+    img.onerror = () => { topBtn.innerHTML = topSvg; };
+    img.src = ph;
+    topBtn.textContent = "";
+    topBtn.append(img);
+  };
   let wizard = 0; // 註冊步驟：0 = 沒在註冊；2 使用名稱、3 是否家庭模式、4 家庭 ID
   const render = () => {
     $("auth").hidden = !!user;
-    $("account").hidden = !user || !!wizard;
+    $("account").hidden = !user || !!wizard || view !== "account";
+    $("settings").hidden = !user || !!wizard || view !== "settings";
     $("wizard").hidden = !wizard;
+    renderBrand();
+    paintTop();
     sheet.classList.toggle("signed", !!user);
     document.querySelectorAll("[data-step]").forEach((s) => { s.hidden = Number(s.dataset.step) !== wizard; });
     $("wStep").textContent = "步驟 " + wizard;
     if (!user) return;
-    $("who").textContent = user.email;
-    $("sideWho").textContent = profile.displayName || "使用者";
+    const nm = getName() || "使用者", ph = getPhoto();
+    $("who").textContent = $("setMail").textContent = user.email;
+    $("miniName").textContent = nm;
+    paintAvatar($("miniAv"), 48, nm, ph);
+    paintAvatar($("setAv"), 88, nm, ph);
     $("name").value = profile.displayName || "";
+    $("photo").value = profile.photoURL || "";
     const has = !!profile.familyId;
     $("hasFamily").hidden = !has;
     $("noFamily").hidden = has;
@@ -154,9 +179,12 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName } from "./apps.j
     say("");
   };
 
-  document.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", open));
+  document.querySelectorAll("[data-open]").forEach((b) => b.addEventListener("click", () => open(b.dataset.open)));
+  $("goSettings").addEventListener("click", () => open("settings"));
+  $("backAcct").addEventListener("click", () => open());
   document.querySelectorAll("[data-mode]").forEach((b) => b.addEventListener("click", () => setMode(b.dataset.mode)));
   $("close").addEventListener("click", () => sheet.close());
+  $("close2").addEventListener("click", () => sheet.close());
   // 左側欄（電腦版）：「應用程式」「帳號」點哪個展開哪個；手機版的帳號分頁則直接開帳號視窗
   const desk = () => matchMedia("(min-width:900px) and (min-height:500px)").matches;
   const SECS = [["tabApps", "sideList"], ["secAcct", "sideAcct"]];
@@ -168,7 +196,7 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName } from "./apps.j
   const toggleSection = (i) => setSection($(SECS[i][0]).getAttribute("aria-expanded") === "true" ? SECS[1 - i][0] : SECS[i][0]);
   $("tabApps").addEventListener("click", () => { if (desk()) toggleSection(0); });
   $("secAcct").addEventListener("click", () => { if (desk()) toggleSection(1); else open(); });
-  setSection(location.hash === "#account" || location.hash === "#family" ? "secAcct" : "tabApps");
+  setSection(["#account", "#family", "#settings"].indexOf(location.hash) >= 0 ? "secAcct" : "tabApps");
   // 未登入時不能關閉登入視窗
   sheet.addEventListener("cancel", (e) => { if (!user || wizard) e.preventDefault(); });
   sheet.addEventListener("close", () => { if (!user || wizard) open(); });
@@ -220,7 +248,7 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName } from "./apps.j
     const act = b.dataset.act;
     if (act === "leave" && !confirm("確定要退出家庭嗎？")) return;
     if (act === "logout" && !confirm("確定要登出嗎？")) return;
-    run(() => api[act](), { rename: "使用名稱已更新。", copy: "已複製家庭 ID。" }[act]);
+    run(() => api[act](), { rename: "使用名稱已更新。", photo: "大頭貼已更新。", changepw: "密碼已變更。", copy: "已複製家庭 ID。" }[act]);
   }));
   // 註冊步驟 2：使用名稱
   $("wNameForm").addEventListener("submit", (e) => {
@@ -281,10 +309,11 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName } from "./apps.j
       if (!snap.exists()) {
         await save({ email: u.email, familyId: "", familyRole: "", ...(u.displayName && { displayName: u.displayName }) });
       }
-      profile = { ...data, displayName: u.displayName || data.displayName || "" };
+      profile = { ...data, displayName: u.displayName || data.displayName || "", photoURL: okPhoto(data.photoURL) ? data.photoURL : "" };
       profileReady = true;
       setHasFamily(!!profile.familyId);
       setName(profile.displayName);
+      setPhoto(profile.photoURL);
       setOrder(Array.isArray(profile.appOrder) ? profile.appOrder : []);
       renderApps();
       loadMembers().catch(() => {});
@@ -352,6 +381,27 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName } from "./apps.j
         await setUserName(name);
         await refresh();
       },
+      photo: async () => {
+        const url = $("photo").value.trim();
+        if (url && !okPhoto(url)) throw new Error("請貼上以 http:// 或 https:// 開頭的圖片連結。");
+        await save({ photoURL: url, email: auth.currentUser.email });
+        await refresh();
+      },
+      changepw: async () => {
+        const cur = $("pwCur").value, n1 = $("pwNew").value, n2 = $("pwNew2").value, u = auth.currentUser;
+        if (!cur) throw new Error("請輸入目前密碼。");
+        if (n1.length < 6) throw new Error("新密碼至少需要 6 個字元。");
+        if (n1 !== n2) throw new Error("兩次輸入的新密碼不一致。");
+        if (n1 === cur) throw new Error("新密碼不能與目前密碼相同。");
+        try { await A.reauthenticateWithCredential(u, A.EmailAuthProvider.credential(u.email, cur)); }
+        catch (err) {
+          if (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential") throw new Error("目前密碼不正確。");
+          throw err;
+        }
+        await A.updatePassword(u, n1);
+        $("pwCur").value = $("pwNew").value = $("pwNew2").value = "";
+        try { if (localStorage.getItem(KEY)) remember(u.email, n1, true); } catch (e) { /* 忽略 */ }
+      },
       copy: async (el) => {
         if (!el || !el.nodeType) el = $("famId");
         try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(el.textContent); return; } } catch (e) { /* 改用下面的備援 */ }
@@ -378,7 +428,7 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName } from "./apps.j
       user = u;
       profile = {};
       profileReady = false;
-      if (!u) { wizard = 0; setHasFamily(false); setName(""); setOrder([]); renderApps(); }
+      if (!u) { wizard = 0; setHasFamily(false); setName(""); setPhoto(""); setOrder([]); renderApps(); }
       render();
       ready();
       if (!u) { open(); return; }
@@ -404,6 +454,7 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName } from "./apps.j
       hideSplash();
       const h = location.hash;
       if (user && (h === "#account" || h === "#family")) open();
+      if (user && h === "#settings") open("settings");
       if (user && h === "#logout") { // 從各應用程式頁左側「帳號」→「登出」進來
         history.replaceState(null, "", location.pathname + location.search);
         if (confirm("確定要登出嗎？")) run(() => api.logout());

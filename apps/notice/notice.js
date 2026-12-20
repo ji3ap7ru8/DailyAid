@@ -1,5 +1,5 @@
 import { firebaseConfig } from "../../assets/firebase-config.js";
-import { visibleApps } from "../../assets/apps.js";
+import { visibleApps, setBrand } from "../../assets/apps.js";
 const LOADING = '<div class="hud-load in"><span class="ios-spin" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="hud-txt">載入中…</span></div>'; // 載入中：iOS 風格轉圈圈＋文字
 
 // 公告欄：資料存在 families/{家庭ID}/notices/{公告ID}，只有已加入該家庭的成員能讀寫；筆數沒有上限。
@@ -353,7 +353,7 @@ async function boot() {
   const prof = snap.data() || {};
   const mail = user.email || "";
   nick = user.displayName || prof.displayName || (user.email || "").split("@")[0] || "家人";
-  $("acctWho").innerHTML = `<b>${esc(nick)}</b>`;
+  setBrand(user.displayName || prof.displayName || "", prof.photoURL || "");
   $("logoutBtn").disabled = false;
   const fid = famId = prof.familyId || "";
   if (!fid) {
