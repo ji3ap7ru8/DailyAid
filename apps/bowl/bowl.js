@@ -142,7 +142,13 @@ function renderMain() {
 
 function render() {
   if (!root) return;
+  const ae = document.activeElement, fd = ae && root.contains(ae) && ae.dataset ? ae.dataset : null; // 重畫後把焦點還給同一顆按鈕（鍵盤操作不中斷）
+  const keep = fd ? { a: fd.a, date: fd.date, task: fd.task, id: fd.id } : null;
   root.innerHTML = renderMain();
+  if (keep && keep.a) {
+    const q = Array.prototype.slice.call(root.querySelectorAll("[data-a]")).filter((b) => b.dataset.a === keep.a && b.dataset.date === keep.date && b.dataset.task === keep.task && b.dataset.id === keep.id)[0];
+    if (q && !q.disabled) { try { q.focus({ preventScroll: true }); } catch (e) { q.focus(); } }
+  }
 }
 
 // ---------- 資料與事件 ----------

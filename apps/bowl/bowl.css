@@ -27,10 +27,9 @@ i.fa-solid{font-style:normal}
 .back .ic{width:24px;height:24px}
 .back:active{background:rgba(255,255,255,.85)}
 .hbtn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;background:var(--primary-color);color:#fff;font-weight:800;font-size:15px;white-space:nowrap}
-.hbtn.icon{width:44px;padding:0;background:rgba(255,255,255,.55);color:var(--primary-color);font-size:20px}
 .hbtn:active{transform:scale(.95)}
-@media (prefers-color-scheme:dark){.back,.hbtn.icon{background:rgba(255,255,255,.1)}.back:active{background:rgba(255,255,255,.2)}}
-@media (max-width:380px){.hbtn:not(.icon) span{display:none}.hbtn:not(.icon){width:44px;padding:0}}
+@media (prefers-color-scheme:dark){.back{background:rgba(255,255,255,.1)}.back:active{background:rgba(255,255,255,.2)}}
+@media (max-width:380px){.hbtn span{display:none}.hbtn{width:44px;padding:0}}
 #main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding:0 calc(14px + var(--right)) calc(32px + var(--bottom)) calc(14px + var(--left))}
 #board{max-width:1040px;margin:0 auto}
 #state{position:relative;z-index:10}
