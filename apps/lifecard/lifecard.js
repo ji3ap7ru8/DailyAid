@@ -141,23 +141,6 @@ function openManage() {
   });
 }
 
-/* ---------------- 家庭成員（左側「帳號」底下） ---------------- */
-async function loadMembers() {
-  if (!famId || !F) return;
-  const box = $("members"), list = $("memList");
-  box.hidden = false;
-  try {
-    const snap = await F.getDocs(F.query(F.collection(db, "users"), F.where("familyId", "==", famId)));
-    const rows = snap.docs.map((d) => Object.assign({ uid: d.id }, d.data()))
-      .map((u) => ({ uid: u.uid, owner: u.familyRole === "owner", name: u.displayName || (u.email || "").split("@")[0] || "家人" }))
-      .sort((a, b) => (b.uid === uid) - (a.uid === uid) || b.owner - a.owner || a.name.localeCompare(b.name, "zh-Hant"));
-    $("memCount").textContent = `${rows.length} 人`;
-    list.innerHTML = rows.map((r) => `<li><span class="mn">${esc(r.name)}${r.uid === uid ? "<em>你</em>" : ""}</span>${r.owner ? '<span class="role">建立者</span>' : ""}</li>`).join("");
-  } catch (err) {
-    $("memCount").textContent = "";
-    list.innerHTML = `<li class="memerr">${err && err.code === "permission-denied" ? "無法讀取成員（請先更新 Firestore 規則）" : "成員讀取失敗"}</li>`;
-  }
-}
 
 /* ---------------- 左側欄（電腦版顯示） ---------------- */
 const root = new URL("../../", location.href);
@@ -176,7 +159,6 @@ SECS.forEach((s, i) => $(s[0]).addEventListener("click", () => {
   const isOpen = $(s[0]).getAttribute("aria-expanded") === "true";
   const next = isOpen ? SECS[1 - i][0] : s[0];
   setSection(next);
-  if (next === "secAcct") loadMembers();
 }));
 setSection("secApps");
 $("logoutBtn").addEventListener("click", async () => {
@@ -220,10 +202,9 @@ async function boot() {
   const snap = await F.getDoc(F.doc(db, "users", uid));
   const prof = snap.data() || {};
   nick = user.displayName || prof.displayName || (user.email || "").split("@")[0] || "家人";
-  $("acctWho").innerHTML = `<b>${esc(nick)}</b>${esc(user.email || "")}`;
+  $("acctWho").innerHTML = `<b>${esc(nick)}</b>`;
   $("logoutBtn").disabled = false;
   famId = prof.familyId || "";
-  loadMembers();
   if (!famId) { // 必須綁定家庭 ID 才能使用
     showState("生活卡只能在家庭中使用\n請先回到首頁，點右上角帳號加入或建立家庭。", '<br><a href="../../#account">前往綁定家庭 ID</a>');
     return;

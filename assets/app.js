@@ -1,5 +1,5 @@
 import { firebaseConfig } from "./firebase-config.js";
-import { visibleApps, setHasFamily } from "./apps.js";
+import { visibleApps, setHasFamily, getOrder, setOrder, setName } from "./apps.js";
 
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -19,6 +19,7 @@ import { visibleApps, setHasFamily } from "./apps.js";
       label.textContent = name;
       a.append(img, label);
       li.append(a);
+      li.dataset.url = url;
       grid.append(li);
       const li2 = li.cloneNode(true), im2 = li2.querySelector("img");
       im2.width = im2.height = 28;
@@ -26,6 +27,69 @@ import { visibleApps, setHasFamily } from "./apps.js";
     });
   };
   renderApps();
+
+  // 排序：點右上「排序」進入編輯，拖曳調整，按「完成」後存到個人帳號（users/{uid}.appOrder）
+  let sorting = false, drag = null;
+  const grid = $("appGrid");
+  const setSorting = (on) => {
+    sorting = on;
+    grid.classList.toggle("sorting", on);
+    $("sortBtn").setAttribute("aria-pressed", String(on));
+    $("sortBtn").lastElementChild.textContent = on ? "完成" : "排序";
+    $("sortHint").hidden = !on;
+  };
+  grid.addEventListener("click", (e) => { if (sorting) e.preventDefault(); });
+  grid.addEventListener("pointerdown", (e) => {
+    if (!sorting || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const li = e.target.closest("#appGrid > li");
+    if (!li) return;
+    e.preventDefault();
+    const r = li.getBoundingClientRect();
+    drag = { li, id: e.pointerId, dx: e.clientX - r.left, dy: e.clientY - r.top };
+    li.classList.add("drag");
+    try { grid.setPointerCapture(e.pointerId); } catch (err) { /* 不支援就算了 */ }
+  });
+  grid.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const li = drag.li;
+    li.style.pointerEvents = "none";
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    li.style.pointerEvents = "";
+    const t = under && under.closest("#appGrid > li");
+    if (t && t !== li) {
+      const items = Array.from(grid.children), from = items.indexOf(li), to = items.indexOf(t);
+      const before = items.map((n) => n.getBoundingClientRect());
+      grid.insertBefore(li, to > from ? t.nextSibling : t);
+      items.forEach((n, i) => { // 其他項目滑到新位置
+        if (n === li || !n.animate) return;
+        const b = n.getBoundingClientRect(), dx = before[i].left - b.left, dy = before[i].top - b.top;
+        if (dx || dy) n.animate([{ transform: "translate(" + dx + "px," + dy + "px)" }, { transform: "none" }], { duration: 180, easing: "ease-out" });
+      });
+    }
+    li.style.transform = "none";
+    const n = li.getBoundingClientRect();
+    li.style.transform = "translate(" + (e.clientX - drag.dx - n.left) + "px," + (e.clientY - drag.dy - n.top) + "px)";
+  });
+  const endDrag = (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const li = drag.li;
+    drag = null;
+    li.classList.remove("drag");
+    li.style.transition = "transform .18s ease-out";
+    li.style.transform = "none";
+    setTimeout(() => { li.style.transition = ""; li.style.transform = ""; }, 200);
+  };
+  grid.addEventListener("pointerup", endDrag);
+  grid.addEventListener("pointercancel", endDrag);
+  $("sortBtn").addEventListener("click", () => {
+    if (!sorting) { setSorting(true); return; }
+    setSorting(false);
+    const order = Array.from(grid.children).map((li) => li.dataset.url);
+    const full = order.concat(getOrder().filter((u) => order.indexOf(u) < 0)); // 目前隱藏的項目保留原本的排序資訊
+    setOrder(full);
+    renderApps();
+    if (api && user) api.saveOrder(full).catch((err) => console.error(err));
+  });
 
   let user = null, mode = "login", api = null, busy = false;
   const say = (t) => { note.textContent = t; };
@@ -52,7 +116,7 @@ import { visibleApps, setHasFamily } from "./apps.js";
     $("wStep").textContent = "步驟 " + wizard;
     if (!user) return;
     $("who").textContent = user.email;
-    $("sideWho").textContent = profile.displayName || user.email;
+    $("sideWho").textContent = profile.displayName || "使用者";
     $("name").value = profile.displayName || "";
     const has = !!profile.familyId;
     $("hasFamily").hidden = !has;
@@ -104,7 +168,7 @@ import { visibleApps, setHasFamily } from "./apps.js";
   const toggleSection = (i) => setSection($(SECS[i][0]).getAttribute("aria-expanded") === "true" ? SECS[1 - i][0] : SECS[i][0]);
   $("tabApps").addEventListener("click", () => { if (desk()) toggleSection(0); });
   $("secAcct").addEventListener("click", () => { if (desk()) toggleSection(1); else open(); });
-  setSection(location.hash === "#account" ? "secAcct" : "tabApps");
+  setSection(location.hash === "#account" || location.hash === "#family" ? "secAcct" : "tabApps");
   // 未登入時不能關閉登入視窗
   sheet.addEventListener("cancel", (e) => { if (!user || wizard) e.preventDefault(); });
   sheet.addEventListener("close", () => { if (!user || wizard) open(); });
@@ -220,11 +284,34 @@ import { visibleApps, setHasFamily } from "./apps.js";
       profile = { ...data, displayName: u.displayName || data.displayName || "" };
       profileReady = true;
       setHasFamily(!!profile.familyId);
+      setName(profile.displayName);
+      setOrder(Array.isArray(profile.appOrder) ? profile.appOrder : []);
       renderApps();
+      loadMembers().catch(() => {});
       render();
     };
 
-    const setName = async (displayName) => {
+    const loadMembers = async () => {
+      const box = $("members"), list = $("memList"), fid = profile.familyId;
+      if (!fid) { box.hidden = true; return; }
+      const snap = await F.getDocs(F.query(F.collection(db, "users"), F.where("familyId", "==", fid)));
+      const me = auth.currentUser.uid;
+      const rows = snap.docs.map((d) => ({ uid: d.id, owner: d.data().familyRole === "owner", name: d.data().displayName || (d.data().email || "").split("@")[0] || "家人" }))
+        .sort((x, y) => (y.uid === me) - (x.uid === me) || y.owner - x.owner || x.name.localeCompare(y.name, "zh-Hant"));
+      list.innerHTML = "";
+      rows.forEach((m) => {
+        const li = document.createElement("li"), nm = document.createElement("span");
+        nm.className = "mn";
+        nm.textContent = m.name;
+        if (m.uid === me) { const em = document.createElement("em"); em.textContent = "你"; nm.append(em); }
+        li.append(nm);
+        if (m.owner) { const r = document.createElement("span"); r.className = "role"; r.textContent = "建立者"; li.append(r); }
+        list.append(li);
+      });
+      $("memCount").textContent = rows.length + " 人";
+      box.hidden = false;
+    };
+    const setUserName = async (displayName) => {
       await A.updateProfile(auth.currentUser, { displayName });
       await save({ displayName, email: auth.currentUser.email });
     };
@@ -246,7 +333,7 @@ import { visibleApps, setHasFamily } from "./apps.js";
         await save({ email: m, familyId: "", familyRole: "", onboarded: false });
         await refresh();
       },
-      nick: async (name) => { await setName(name); await refresh(); },
+      nick: async (name) => { await setUserName(name); await refresh(); },
       finish: async () => {
         await save({ onboarded: true, email: auth.currentUser.email });
         wizard = 0;
@@ -254,6 +341,7 @@ import { visibleApps, setHasFamily } from "./apps.js";
         if (sheet.open) sheet.close();
       },
       reset: (m) => A.sendPasswordResetEmail(auth, m),
+      saveOrder: (order) => save({ appOrder: order }),
       logout: async () => {
         await A.signOut(auth);
         $("pass").value = $("pass2").value = "";
@@ -261,7 +349,7 @@ import { visibleApps, setHasFamily } from "./apps.js";
       rename: async () => {
         const name = $("name").value.trim();
         if (!name) throw new Error("使用名稱不能空白。");
-        await setName(name);
+        await setUserName(name);
         await refresh();
       },
       copy: async (el) => {
@@ -290,7 +378,7 @@ import { visibleApps, setHasFamily } from "./apps.js";
       user = u;
       profile = {};
       profileReady = false;
-      if (!u) { wizard = 0; setHasFamily(false); renderApps(); }
+      if (!u) { wizard = 0; setHasFamily(false); setName(""); setOrder([]); renderApps(); }
       render();
       ready();
       if (!u) { open(); return; }
@@ -312,7 +400,15 @@ import { visibleApps, setHasFamily } from "./apps.js";
   const timeout = new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 8000));
   Promise.race([connect(), timeout])
     .catch((err) => { console.error(err); if (!user) { open(); say("無法連線到登入服務。"); } })
-    .finally(() => { hideSplash(); if (location.hash === "#account" && user) open(); }); // 從應用程式頁左側「帳號」進來
+    .finally(() => {
+      hideSplash();
+      const h = location.hash;
+      if (user && (h === "#account" || h === "#family")) open();
+      if (user && h === "#logout") { // 從各應用程式頁左側「帳號」→「登出」進來
+        history.replaceState(null, "", location.pathname + location.search);
+        if (confirm("確定要登出嗎？")) run(() => api.logout());
+      }
+    }); // 從應用程式頁左側「帳號」進來
 
   // 離線 / 快取：計時器、碼表、計算機看過一次後，沒網路也能開（永遠先向伺服器確認新版，見 sw.js）
   if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));

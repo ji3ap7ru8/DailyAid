@@ -154,3 +154,26 @@ h1{font-size:34px;font-weight:800}
 
 #hud .box{display:flex;flex-direction:column;align-items:center;gap:10px;width:auto;height:auto;min-width:112px;padding:20px 18px 16px}
 #hud .txt{font-size:15px;font-weight:600;line-height:1.2}
+
+/* 排序 */
+.title-actions{display:flex;align-items:center;gap:10px}
+.sortbtn{display:flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:20px;background:var(--card);color:var(--tint);font-size:15px;font-weight:700}
+.sortbtn svg{width:20px;height:20px}
+.sortbtn[aria-pressed="true"]{background:var(--tint);color:var(--on)}
+.sortbtn:active{transform:scale(.96);opacity:.8}
+#sortHint{margin-top:-6px}
+#appGrid.sorting a{touch-action:none;cursor:grab;animation:wiggle .28s ease-in-out infinite alternate}
+#appGrid.sorting li:nth-child(even) a{animation-delay:-.14s}
+#appGrid li.drag{position:relative;z-index:5;touch-action:none}
+#appGrid li.drag a{animation:none;transform:scale(1.07);box-shadow:0 14px 30px rgba(0,0,0,.28);cursor:grabbing}
+@keyframes wiggle{from{transform:rotate(-1.2deg)}to{transform:rotate(1.2deg)}}
+@media (prefers-reduced-motion:reduce){#appGrid.sorting a{animation:none;outline:2px dashed var(--tint);outline-offset:-4px}}
+/* 家庭成員、側欄用戶名 */
+#members{margin-top:12px}
+#members h4{font-size:15px;color:var(--sub)}
+#memList{list-style:none;display:flex;flex-direction:column;gap:6px;margin-top:8px}
+#memList li{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:var(--fill);font-weight:600}
+#memList .mn{flex:1;min-width:0;overflow-wrap:anywhere}
+#memList em{margin-left:6px;padding:0 6px;border-radius:6px;background:var(--tint);color:var(--on);font-size:12px;font-style:normal;font-weight:800}
+#memList .role{flex:none;font-size:12px;font-weight:800;color:var(--tint)}
+@media (min-width:900px) and (min-height:500px){#sideWho{font-size:17px;font-weight:700;color:var(--label)}}

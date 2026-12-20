@@ -17,4 +17,25 @@ const FAMILY_KEY = "dailyaid.family";
 export const hasFamily = () => { try { return localStorage.getItem(FAMILY_KEY) === "1"; } catch (e) { return false; } };
 export const setHasFamily = (on) => { try { if (on) localStorage.setItem(FAMILY_KEY, "1"); else localStorage.removeItem(FAMILY_KEY); } catch (e) { /* 無痕模式 */ } };
 // keep：永遠保留的項目（例如目前所在的頁面）
-export const visibleApps = (keep) => APPS.filter((a) => !a.family || hasFamily() || (keep && keep(a)));
+// 排序：個人帳號底下的 users/{uid}.appOrder（網址陣列），本機也留一份讓各頁左側欄立即套用
+const ORDER_KEY = "dailyaid.order";
+export const getOrder = () => { try { const v = JSON.parse(localStorage.getItem(ORDER_KEY) || "null"); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+export const setOrder = (list) => { try { if (list && list.length) localStorage.setItem(ORDER_KEY, JSON.stringify(list)); else localStorage.removeItem(ORDER_KEY); } catch (e) { /* 無痕模式 */ } };
+// 用戶名：首頁讀到帳號資料後記在本機，各頁左側「帳號」展開時顯示
+const NAME_KEY = "dailyaid.name";
+export const getName = () => { try { return localStorage.getItem(NAME_KEY) || ""; } catch (e) { return ""; } };
+export const setName = (n) => { try { if (n) localStorage.setItem(NAME_KEY, n); else localStorage.removeItem(NAME_KEY); } catch (e) { /* 無痕模式 */ } };
+export const visibleApps = (keep) => {
+  const o = getOrder();
+  const rank = (a) => { const i = o.indexOf(a.url); return i < 0 ? 1e6 + APPS.indexOf(a) : i; }; // 沒排過的（新功能）接在最後
+  return APPS.filter((a) => !a.family || hasFamily() || (keep && keep(a))).sort((x, y) => rank(x) - rank(y));
+};
+// 各頁左側「帳號」展開時的用戶名（首頁與公告欄、生活卡自己會再更新）
+const fillWho = () => {
+  const el = document.getElementById("acctWho");
+  if (!el || el.firstChild) return;
+  const b = document.createElement("b");
+  b.textContent = getName() || "使用者";
+  el.append(b);
+};
+if (typeof document !== "undefined") { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fillWho); else fillWho(); }
