@@ -1,4 +1,4 @@
-// LINE推播：圖卡模版資料（分類、預設圖片、26 款模版）。從 Apps Script 版「推播服務」搬過來，內容不變。
+// LINE 推送：圖卡模版資料（分類、預設圖片、26 款模版）。從 Apps Script 版「推播服務」搬過來，內容不變。
 export const categories = [
   { id: "all", name: "全部" },
   { id: "general", name: "一般" },

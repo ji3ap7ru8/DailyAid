@@ -1,5 +1,5 @@
 /**
- * DailyAid「LINE推播」中繼站（Google Apps Script 網頁應用程式）
+ * DailyAid「LINE 推送」中繼站（Google Apps Script 網頁應用程式）
  *
  * 網站（GitHub Pages）不能直接呼叫 LINE API（會被瀏覽器的跨網域限制擋下），
  * 所以由這支程式代送：網站把「Bot Token、接收對象、訊息」POST 過來，這裡再呼叫 LINE Push API。

@@ -1,4 +1,4 @@
-// LINE推播：把表單內容轉成 LINE Flex Message（實際送出的訊息格式）。
+// LINE 推送：把表單內容轉成 LINE Flex Message（實際送出的訊息格式）。
 import { DEFAULT_IMG, BARCODE_IMG, MAP_FIXED_IMG } from "./templates.js";
 import { getStarString } from "./render.js";
 

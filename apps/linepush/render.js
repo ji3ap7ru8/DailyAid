@@ -1,4 +1,4 @@
-// LINE推播：圖卡預覽（把模版資料畫成 HTML，樣式在 assets/css/linepush.css）。
+// LINE 推送：圖卡預覽（把模版資料畫成 HTML，樣式在 assets/css/linepush.css）。
 import { DEFAULT_IMG, BARCODE_IMG, MAP_FIXED_IMG } from "./templates.js";
 
 export function getStarString(count) {

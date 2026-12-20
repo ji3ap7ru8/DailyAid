@@ -23,7 +23,7 @@ export async function sendLineMessages(cfg, userIds, messages) {
   return m ? Number(m[1]) : userIds.length;
 }
 
-// 把 families/{家庭ID}/settings/lineNotify 讀到的資料整理成 { relayUrl, botToken, targets }（壞掉或重複的接收對象直接略過）；公告欄與 LINE推播共用
+// 把 families/{家庭ID}/settings/lineNotify 讀到的資料整理成 { relayUrl, botToken, targets }（壞掉或重複的接收對象直接略過）；公告欄與 LINE 推送共用
 export function parseLineCfg(d) {
   d = d || {};
   const url = typeof d.relayUrl === "string" ? d.relayUrl.trim() : "", tok = typeof d.botToken === "string" ? d.botToken.trim() : "", seen = new Set(), targets = [];

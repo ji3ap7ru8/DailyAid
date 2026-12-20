@@ -1,4 +1,4 @@
-/* LINE推播：固定 LINE 綠配色（不隨深色模式變化） */
+/* LINE 推送：固定 LINE 綠配色（不隨深色模式變化） */
 :root{color-scheme:light;--bg:#f1faf5;--bar:#dcfce7;--line:#bbf7d0;--ink:#052e16;--sub:#166534;--amber:#06c755;--amber2:#06c755;--amber-d:#059142;--slate:#64748b;--field:#f8fafc;--fline:#e2e8f0;
   --top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px);--left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
@@ -90,7 +90,7 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--amber2);outline-off
 .hud-load.in{position:static;transform:none;z-index:auto;min-width:0;padding:8px 0;background:none;color:inherit;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 @media (prefers-reduced-motion:reduce){.ios-spin i{animation-duration:2.4s}}
 
-/* ===== LINE推播：畫面 ===== */
+/* ===== LINE 推送：畫面 ===== */
 #hdrBtns{display:flex;align-items:center;gap:8px}
 .hbtn{min-height:44px;padding:0 16px;border-radius:999px;background:#fff8;color:var(--ink);font-weight:800;font-size:16px}
 .hbtn:active{transform:scale(.95)}
@@ -178,7 +178,7 @@ textarea.lp-in{resize:none;overflow:hidden;line-height:1.45}
 .sdrow .sdbtn{margin-top:0}
 
 /* ===== 圖卡預覽樣式（搬自 OurHome assets/css/linepush.css，內容不變） ===== */
-/* LINE推播圖卡預覽樣式：所有選擇器都掛在 .line-tpl-root 底下，不會影響其他頁。 */
+/* LINE 推送圖卡預覽樣式：所有選擇器都掛在 .line-tpl-root 底下，不會影響其他頁。 */
 .line-tpl-root { --tpl-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans TC", sans-serif; text-align: left; }
 .line-tpl-root, .line-tpl-root * {
   box-sizing: border-box;

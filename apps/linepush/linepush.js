@@ -5,7 +5,7 @@ import { renderTemplateHTML } from "./render.js";
 import { generateFlexPayload } from "./flex.js";
 import { openSendDialog, closeSendDialog, sendLineMessages } from "./send.js";
 
-// LINE推播（由 OurHome 搬來）— 挑一款圖卡模版、改文字與顏色、預覽，再用 LINE Bot 發給「家庭設定 > LINE Notify」裡的接收對象。
+// LINE 推送（由 OurHome 搬來）— 挑一款圖卡模版、改文字與顏色、預覽，再用 LINE Bot 發給「家庭設定 > LINE Notify」裡的接收對象。
 // 圖卡資料／預覽／Flex 格式（templates.js 26 款模版、render.js 預覽、flex.js 實際送出的訊息）與 OurHome 相同，內容不變。
 // 流程：選模版 → ① 填內容 → ② 主題色 → ③ 背景色 → 發送（每一步都有即時預覽；純文字／純照片／貼圖只有一步）。
 // 設定（中繼站 URL、Bot Token、接收對象）存在 families/{家庭ID}/settings/lineNotify；只有已綁定家庭 ID 的帳號能使用。
@@ -210,7 +210,7 @@ function resetDefaults() {
 // 頂部列：編輯頁時，標題換成模版名稱、左邊換成「返回模版」、右邊多一顆「恢復預設」；回到清單就換回原樣
 function syncHeader() {
   const edit = view === "editor" && !!activeTpl;
-  $("hdrName").textContent = edit ? activeTpl.name : "LINE推播";
+  $("hdrName").textContent = edit ? activeTpl.name : "LINE 推送";
   $("hdrIcon").style.display = edit ? "none" : "";
   $("backLink").hidden = edit;
   $("backBtn").hidden = !edit;
@@ -360,7 +360,7 @@ async function boot() {
   $("logoutBtn").disabled = false;
   const fid = famId = prof.familyId || "";
   if (!fid) { // 只有綁定家庭 ID 才能使用
-    showState("LINE推播只能在家庭中使用\n請先回到首頁，點右上角帳號加入或建立家庭。", '<br><a href="../../">回到首頁</a>');
+    showState("LINE 推送只能在家庭中使用\n請先回到首頁，點右上角帳號加入或建立家庭。", '<br><a href="../../">回到首頁</a>');
     return;
   }
 
