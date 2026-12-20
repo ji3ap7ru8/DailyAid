@@ -240,6 +240,7 @@ async function handle(req, env) {
   });
   let webOk = 0;
   if (webTargets.length) { try { webOk = await sendWeb(webTargets, data, env); } catch (e) { console.error("web push failed", e); } }
+  console.log("DIRECT/web push", action, "網頁裝置數:", webTargets.length, "送達:", webOk); // 除錯用：到 Cloudflare Logs 可看到有幾個網頁裝置、成功幾個
   if (!res.ok) {
     console.error("FCM error", res.status, await res.text());
     if (!webOk) throw new HttpError(502, "推播服務暫時無法使用，請稍後再試"); // Android 與網頁都沒送成功才算失敗
