@@ -135,7 +135,7 @@
         <ul id="memList" hidden></ul>
       </div>
       <div class="grp">
-        <button type="button" class="cell opt" disabled><span>群組設定</span><small>暫時沒有功能</small></button>
+        <button type="button" class="cell opt" data-go="line"><span>LINE Notify</span><i aria-hidden="true">›</i></button>
       </div>
       <div class="grp idg"><span class="k">家庭 ID</span><code id="famId"></code></div>
       <div class="grp">
@@ -161,6 +161,28 @@
         </div>
       </div>
       <div class="stack"><button class="btn plain" data-close>取消</button></div>
+    </div>
+  </div>
+
+  <div id="line" class="pv" data-view="line" hidden>
+    <h3 class="stitle">LINE Notify</h3>
+    <div class="grp">
+      <label class="cell"><span class="k">中繼站</span><input id="lnUrl" type="url" inputmode="url" placeholder="Apps Script 網址（https://…）" aria-label="中繼站 URL（Google Apps Script 網址）" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
+      <div class="cell"><span class="k">Bot Token</span><input id="lnToken" class="mask" placeholder="Channel access token" aria-label="Bot Token" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><button type="button" class="eye" id="lnEye" aria-pressed="false">顯示</button></div>
+    </div>
+    <p class="hint">資料存在家庭 ID 內，同一個家庭的成員共用；輸入後會自動儲存。</p>
+    <div class="grp">
+      <div class="cell"><span class="k">接收對象 <em id="lnCount"></em></span></div>
+      <ul id="lnList" class="lnl"></ul>
+    </div>
+    <div class="grp">
+      <label class="cell"><span class="k">名稱</span><input id="lnName" placeholder="可不填，最多 20 字" aria-label="名稱" maxlength="20" autocomplete="off" enterkeyhint="next"></label>
+      <label class="cell"><span class="k">User ID</span><input id="lnUid" placeholder="例如：U1234abcd…" aria-label="User ID" maxlength="100" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"></label>
+    </div>
+    <div class="stack">
+      <button class="btn primary" id="lnAdd">新增 User ID</button>
+      <button class="btn plain" id="lnCancel" hidden>取消編輯</button>
+      <button class="btn plain" data-go="family">返回</button>
     </div>
   </div>
 

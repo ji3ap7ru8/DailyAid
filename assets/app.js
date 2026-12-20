@@ -110,6 +110,7 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName, getName, getPho
     if (v === "edit") { $("name").value = profile.displayName || ""; $("photo").value = profile.photoURL || ""; }
     if (v === "password") $("pwCur").value = $("pwNew").value = $("pwNew2").value = "";
     if (v !== "family") $("optMembers").setAttribute("aria-expanded", "false"), $("memList").hidden = true;
+    if (v === "line") loadLine();
     render();
   };
   const open = (v) => {
@@ -266,6 +267,139 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName, getName, getPho
     if (act === "logout" && !confirm("確定要登出嗎？")) return;
     run(() => api[act](), { copy: "已複製家庭 ID。" }[act]);
   }));
+  // LINE Notify（由 OurHome 系統設定搬來）：中繼站 URL、Bot Token、接收對象（名稱＋User ID）。
+  // 資料存在 families/{家庭ID}/settings/lineNotify，同一個家庭的成員共用；輸入停下來（離開輸入框／按 Enter）或新增、編輯、刪除後立即儲存。
+  const ln = { ready: false, url: "", token: "", targets: [], edit: "" };
+  let lnQ = Promise.resolve();
+  const lnNewId = () => "line_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const lnClean = (v) => String(v == null ? "" : v).trim().replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/g, ""); // 從文件複製時常會多帶引號
+  const lnUrlOk = (u) => /^https:\/\/[^\s]+$/.test(u) && u.length <= 500;
+  const lnUidErr = (u) => (!u ? "請先輸入 User ID。" : /\s/.test(u) ? "User ID 不能有空白。" : u.length > 100 ? "User ID 太長。" : "");
+  const lnRender = () => {
+    if ($("lnUrl") !== document.activeElement) $("lnUrl").value = ln.url;
+    if ($("lnToken") !== document.activeElement) $("lnToken").value = ln.token;
+    $("lnAdd").textContent = ln.edit ? "儲存修改" : "新增 User ID";
+    $("lnCancel").hidden = !ln.edit;
+    $("lnCount").textContent = ln.targets.length ? "（" + ln.targets.length + " 個）" : "";
+    const ul = $("lnList");
+    ul.textContent = "";
+    if (!ln.targets.length) {
+      const li = document.createElement("li");
+      li.className = "empty";
+      li.textContent = "還沒有 User ID";
+      ul.append(li);
+      return;
+    }
+    ln.targets.forEach((x) => {
+      const li = document.createElement("li"), t = document.createElement("div"), main = document.createElement("b");
+      t.className = "t";
+      main.textContent = x.name || x.userId;
+      t.append(main);
+      if (x.name) { const sub = document.createElement("span"); sub.textContent = x.userId; t.append(sub); }
+      li.append(t);
+      [["edit", "編輯"], ["del", "刪除"]].forEach(([k, label]) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.dataset.ln = k;
+        b.dataset.id = x.id;
+        b.textContent = label;
+        if (k === "del") b.className = "del";
+        li.append(b);
+      });
+      ul.append(li);
+    });
+  };
+  const lnReadFields = () => { // 檢查並套用中繼站 URL、Bot Token；回傳錯誤訊息（沒有錯誤回傳空字串）
+    const u = $("lnUrl").value.trim(), t = $("lnToken").value.trim();
+    if (u && !lnUrlOk(u)) return "中繼站 URL 請貼上 https:// 開頭的網址。";
+    if (/\s/.test(t) || t.length > 500) return "Bot Token 不能有空白，也不能太長。";
+    ln.url = u;
+    ln.token = t;
+    return "";
+  };
+  const lnPersist = (done) => { // 依序寫入，避免快速連按時舊資料蓋掉新資料
+    if (!api) return;
+    const data = { relayUrl: ln.url, botToken: ln.token, targets: ln.targets.map((x) => ({ id: x.id, name: x.name, userId: x.userId })) };
+    lnQ = lnQ.then(() => api.lineSave(data)).then(() => say(done || ""), (err) => say(ERRORS[err.code] || err.message || "儲存失敗，請稍後再試。"));
+  };
+  const lnSaveFields = () => {
+    if (!ln.ready) return;
+    const err = lnReadFields();
+    if (err) return say(err);
+    lnRender();
+    lnPersist("已儲存。");
+  };
+  const lnClearForm = () => { ln.edit = ""; $("lnName").value = $("lnUid").value = ""; };
+  const lnSubmit = () => {
+    if (!ln.ready) return say("資料還在讀取，請稍候。");
+    const fe = lnReadFields();
+    if (fe) return say(fe);
+    const uid = lnClean($("lnUid").value), name = $("lnName").value.trim().slice(0, 20), ue = lnUidErr(uid);
+    if (ue) return say(ue);
+    if (ln.targets.some((x) => x.id !== ln.edit && x.userId.toLowerCase() === uid.toLowerCase())) return say("這個 User ID 已經新增過了。");
+    const it = ln.edit && ln.targets.find((x) => x.id === ln.edit), edited = !!it;
+    if (it) { it.name = name; it.userId = uid; } else ln.targets.push({ id: lnNewId(), name, userId: uid });
+    lnClearForm();
+    lnRender();
+    lnPersist(edited ? "已更新。" : "已新增。");
+  };
+  const loadLine = async () => {
+    Object.assign(ln, { ready: false, url: "", token: "", targets: [], edit: "" });
+    $("lnName").value = $("lnUid").value = "";
+    $("lnToken").classList.remove("show");
+    $("lnEye").textContent = "顯示";
+    $("lnEye").setAttribute("aria-pressed", "false");
+    lnRender();
+    if (!api) return;
+    hud(true);
+    try {
+      const d = await api.lineLoad(), seen = new Set(), t = typeof d.botToken === "string" ? d.botToken.trim() : "", u = typeof d.relayUrl === "string" ? d.relayUrl.trim() : "";
+      ln.url = lnUrlOk(u) ? u : "";
+      ln.token = /\s/.test(t) || t.length > 500 ? "" : t;
+      (Array.isArray(d.targets) ? d.targets : []).forEach((x) => { // 壞掉或重複的項目直接略過
+        const userId = lnClean(x && (x.userId || x.botId));
+        if (lnUidErr(userId) || seen.has(userId.toLowerCase())) return;
+        seen.add(userId.toLowerCase());
+        ln.targets.push({ id: x.id && typeof x.id === "string" ? x.id : lnNewId(), name: String(x.name || "").trim().slice(0, 20), userId });
+      });
+      ln.ready = true;
+    } catch (err) { say(ERRORS[err.code] || err.message || "LINE Notify 設定讀取失敗。"); }
+    hud(false);
+    lnRender();
+  };
+  $("lnUrl").addEventListener("change", lnSaveFields);
+  $("lnToken").addEventListener("change", lnSaveFields);
+  ["lnUrl", "lnToken", "lnName", "lnUid"].forEach((id) => $(id).addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    e.preventDefault();
+    if (id === "lnName") $("lnUid").focus(); else if (id === "lnUid") lnSubmit(); else $(id).blur();
+  }));
+  $("lnEye").addEventListener("click", () => {
+    const on = $("lnToken").classList.toggle("show");
+    $("lnEye").textContent = on ? "隱藏" : "顯示";
+    $("lnEye").setAttribute("aria-pressed", String(on));
+  });
+  $("lnAdd").addEventListener("click", lnSubmit);
+  $("lnCancel").addEventListener("click", () => { lnClearForm(); lnRender(); say(""); });
+  $("lnList").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-id]"), it = b && ln.targets.find((x) => x.id === b.dataset.id);
+    if (!it || !ln.ready) return;
+    say("");
+    if (b.dataset.ln === "edit") {
+      ln.edit = it.id;
+      $("lnName").value = it.name;
+      $("lnUid").value = it.userId;
+      lnRender();
+      $("lnUid").focus();
+      return;
+    }
+    if (!confirm("確定刪除這個 User ID 嗎？")) return;
+    ln.targets = ln.targets.filter((x) => x.id !== it.id);
+    if (ln.edit === it.id) lnClearForm();
+    lnRender();
+    lnPersist("已刪除。");
+  });
+
   // 用戶設定：編輯（使用名稱＋大頭貼）、變更密碼，完成後回到預覽
   $("eSave").addEventListener("click", () => run(async () => { await api.saveProfile(); go("profile"); }, "已儲存。"));
   $("pwSave").addEventListener("click", () => run(async () => { await api.changepw(); go("profile"); }, "密碼已變更。"));
@@ -319,6 +453,10 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName, getName, getPho
     const userRef = () => F.doc(db, "users", auth.currentUser.uid);
     const famRef = (id) => F.doc(db, "families", id);
     const save = (data) => F.setDoc(userRef(), data, { merge: true });
+    const lineRef = () => {
+      if (!profile.familyId) throw new Error("尚未加入家庭。");
+      return F.doc(db, "families", profile.familyId, "settings", "lineNotify");
+    };
 
     const refresh = async () => {
       const u = auth.currentUser;
@@ -437,6 +575,8 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName, getName, getPho
         await setFamily(id, "member");
       },
       leave: async () => { await setFamily("", ""); pickFamily(""); },
+      lineLoad: async () => (await F.getDoc(lineRef())).data() || {},
+      lineSave: (data) => F.setDoc(lineRef(), { ...data, updatedAt: Date.now(), updatedBy: auth.currentUser.uid }),
     };
 
     await new Promise((ready) => A.onAuthStateChanged(auth, (u) => {

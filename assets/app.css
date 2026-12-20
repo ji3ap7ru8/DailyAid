@@ -211,3 +211,15 @@ h1{font-size:34px;font-weight:800}
 .idg{padding:12px 16px}
 .idg .k{display:block;margin-bottom:4px;font-size:14px;color:var(--sub)}
 #famId{display:block;font-size:15px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.mask{-webkit-text-security:disc;text-security:disc}
+.mask.show{-webkit-text-security:none;text-security:none}
+.eye{flex:none;min-height:44px;padding:0 4px;font-size:15px;color:var(--tint)}
+.cell .k em{margin-left:4px;font-size:14px;font-style:normal;color:var(--sub)}
+.lnl{list-style:none;margin:0;padding:0}
+.lnl li{display:flex;align-items:center;gap:4px;min-height:56px;padding:6px 8px 6px 16px;border-top:.5px solid var(--sep)}
+.lnl .t{flex:1;min-width:0}
+.lnl .t b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;-webkit-user-select:text;user-select:text}
+.lnl .t span{display:block;font-size:14px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;-webkit-user-select:text;user-select:text}
+.lnl button{flex:none;min-width:44px;min-height:44px;padding:0 8px;font-size:15px;color:var(--tint)}
+.lnl button.del{color:var(--danger)}
+.lnl .empty{display:block;justify-content:center;min-height:0;padding:12px 16px;text-align:center;font-size:15px;color:var(--sub)}
