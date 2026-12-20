@@ -186,11 +186,23 @@ h1{font-size:34px;font-weight:800}
 .setcard small{font-size:14px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .setcard i{flex:none;font-style:normal;font-size:26px;color:var(--sub)}
 .setcard:active{opacity:.75}
-#settings .stitle{margin-top:4px;font-size:20px}
-#settings .bigav{display:flex;justify-content:center;margin-bottom:4px}
-#settings .lbl{margin-top:14px;font-size:14px;font-weight:600;color:var(--sub)}
-#settings .bigav+.lbl{margin-top:8px}
-#settings .val{margin-top:4px;font-size:17px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
-#settings .card .row{margin-top:6px}
-#settings .card>.btn.primary{margin-top:12px}
-#settings .card h3+.fields{margin-top:12px}
+.pv .stitle{margin-top:4px;font-size:20px}
+.pv .center{text-align:center}
+.pv .bigav{display:flex;justify-content:center;margin-bottom:4px}
+.pv .lbl{margin-top:14px;font-size:14px;font-weight:600;color:var(--sub)}
+.pv .bigav+.lbl{margin-top:8px}
+.pv .val{margin-top:4px;font-size:17px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+.pv .card .row{margin-top:6px}
+.pv .card h3+.fields{margin-top:0}
+.pv>.row{margin-top:16px}
+.pv .row .btn{min-width:0;padding:0 8px}
+.pv .row .btn.primary{margin-top:0}
+.opts{padding:4px 16px}
+.opt{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;text-align:left;font-weight:600}
+.opt small{margin-left:auto;font-size:14px;font-weight:400;color:var(--sub)}
+.opt i{margin-left:auto;font-style:normal;font-size:24px;color:var(--sub);transition:transform .2s}
+.opt[aria-expanded="true"] i{transform:rotate(90deg)}
+.opt:disabled{opacity:.55;cursor:default}
+.opts #memList{margin:0 0 10px}
+#famId{display:block;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--fill);font-size:14px;overflow-wrap:anywhere;-webkit-user-select:text;user-select:text}
+#hasFamily>.btn.danger{margin-top:8px}
