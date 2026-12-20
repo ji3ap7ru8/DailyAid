@@ -6,6 +6,7 @@
 //   FIREBASE_PROJECT_ID   (Text)    例如 ourhome-app-d472e
 //   ALLOWED_ORIGIN        (Text，選填) 網頁版網域，例如 https://ccplus2561.github.io；可用逗號分隔多個，沒設定時為 *（僅建議開發測試）
 //   ALLOWED_FAMILY_IDS    (Text，選填) 只開放特定家庭，逗號分隔；沒設定 = 不限制
+//   （網頁／iOS 裝置的推播憑證存在 Firestore users/{uid}.webPushTokens，Worker 以 token 逐一發送）
 //   TOPIC_PREFIX          (Text，選填) FCM 家庭 Topic 前綴，預設 family_（Topic = 前綴 + familyId，需與 Android 端訂閱的名稱一致）
 //
 // 網頁版送來的 JSON：{ action, targetUid, title, content }
@@ -127,7 +128,53 @@ async function getUser(uid, env) {
   if (!res.ok) throw new Error("Firestore read failed: " + res.status);
   const f = (await res.json()).fields || {};
   const s = (k) => (f[k] && f[k].stringValue) || "";
-  return { familyId: s("familyId"), displayName: s("displayName"), email: s("email") };
+  return { familyId: s("familyId"), displayName: s("displayName"), email: s("email"), tokens: tokensOf(f) };
+}
+
+// users 文件中的網頁推播憑證（iOS／網頁版裝置，由前端寫入 webPushTokens 陣列）
+const tokensOf = (f) => ((f.webPushTokens && f.webPushTokens.arrayValue && f.webPushTokens.arrayValue.values) || []).map((v) => v.stringValue).filter(Boolean);
+
+// 查同家庭所有成員：回傳 [{ uid, tokens }]
+async function getFamilyTokens(familyId, env) {
+  const res = await fetch("https://firestore.googleapis.com/v1/projects/" + env.FIREBASE_PROJECT_ID + "/databases/(default)/documents:runQuery", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + await getGoogleToken(env), "Content-Type": "application/json" },
+    body: JSON.stringify({ structuredQuery: {
+      from: [{ collectionId: "users" }],
+      where: { fieldFilter: { field: { fieldPath: "familyId" }, op: "EQUAL", value: { stringValue: familyId } } },
+      limit: 50,
+    } }),
+  });
+  if (!res.ok) throw new Error("Firestore query failed: " + res.status);
+  return (await res.json()).filter((r) => r.document).map((r) => ({ uid: r.document.name.split("/").pop(), tokens: tokensOf(r.document.fields || {}) }));
+}
+
+// 移除失效的憑證（使用者已解除安裝／關閉通知）
+async function removeToken(uid, token, env) {
+  const doc = "projects/" + env.FIREBASE_PROJECT_ID + "/databases/(default)/documents/users/" + uid;
+  await fetch("https://firestore.googleapis.com/v1/" + doc.split("/documents/")[0] + "/documents:commit", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + await getGoogleToken(env), "Content-Type": "application/json" },
+    body: JSON.stringify({ writes: [{ transform: { document: doc, fieldTransforms: [{ fieldPath: "webPushTokens", removeAllFromArray: { values: [{ stringValue: token }] } }] } }] }),
+  });
+}
+
+// 送給網頁（iOS）裝置：逐一以 token 發送；回傳成功數量
+async function sendWeb(targets, data, env) {
+  const gt = await getGoogleToken(env);
+  let ok = 0;
+  await Promise.all(targets.map(async ({ uid, token }) => {
+    const res = await fetch("https://fcm.googleapis.com/v1/projects/" + env.FIREBASE_PROJECT_ID + "/messages:send", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + gt, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: { token, data, webpush: { headers: { TTL: "3600", Urgency: "high" } } } }),
+    });
+    if (res.ok) { ok++; return; }
+    const txt = await res.text();
+    console.error("FCM web error", res.status, txt);
+    if (res.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(txt)) { try { await removeToken(uid, token, env); } catch (e) {} }
+  }));
+  return ok;
 }
 
 /* ---------- 主流程 ---------- */
@@ -155,6 +202,7 @@ async function handle(req, env) {
 
   const data = {};
   let ttl = "";
+  let webTargets = []; // 要送到網頁（iOS）裝置的對象
   if (action === "DIRECT_NOTIFY") {
     const title = String(body.title || "").trim().slice(0, MAX_TITLE) || "生活小幫手";
     const content = String(body.content || "").trim();
@@ -164,6 +212,9 @@ async function handle(req, env) {
     if (targetUid !== ALL) { // 指定對象：必須也在同一個家庭
       const t = await getUser(targetUid, env);
       if (!t || t.familyId !== familyId) throw new HttpError(403, "對象不在同一個家庭");
+      webTargets = t.tokens.map((token) => ({ uid: targetUid, token }));
+    } else { // 全體：同家庭成員（不含發送者自己）
+      (await getFamilyTokens(familyId, env)).forEach((u) => { if (u.uid !== senderUid) u.tokens.forEach((token) => webTargets.push({ uid: u.uid, token })); });
     }
     data.title = title; data.content = content; data.targetUid = targetUid;
     ttl = "3600s"; // 提醒通知超過 1 小時就不必再補送
@@ -187,9 +238,11 @@ async function handle(req, env) {
     headers: { Authorization: "Bearer " + await getGoogleToken(env), "Content-Type": "application/json" },
     body: JSON.stringify({ message: { topic: (env.TOPIC_PREFIX || "family_") + familyId, data, android } }),
   });
+  let webOk = 0;
+  if (webTargets.length) { try { webOk = await sendWeb(webTargets, data, env); } catch (e) { console.error("web push failed", e); } }
   if (!res.ok) {
     console.error("FCM error", res.status, await res.text());
-    throw new HttpError(502, "推播服務暫時無法使用，請稍後再試");
+    if (!webOk) throw new HttpError(502, "推播服務暫時無法使用，請稍後再試"); // Android 與網頁都沒送成功才算失敗
   }
   return { ok: true, action };
 }

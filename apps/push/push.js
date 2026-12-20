@@ -1,7 +1,8 @@
 import { firebaseConfig } from "../../assets/firebase-config.js";
 import { visibleApps, setBrand } from "../../assets/apps.js";
+import * as WP from "../../assets/webpush.js";
 
-// 通知推送（獨立應用程式）— iOS 網頁版只負責「發送」，Android App 負責「接收」。
+// 通知推送（獨立應用程式）— 可「發送」給家人；iOS 網頁版（加入主畫面後）與 Android App 皆可「接收」。
 // 流程：登入 Firebase → 取 ID Token → 呼叫 Cloudflare Worker（Authorization: Bearer <ID Token>）→ Worker 驗證身分與家庭權限後轉發 FCM。
 // 網頁上不放任何固定密鑰；familyId 一律由 Worker 依 Firestore 的 users/{uid} 判定，這裡不傳。
 const WORKER_URL = "https://dailyaid-push.m11411002.workers.dev";
@@ -72,6 +73,7 @@ function render() {
   const quick = QUICK.map((q, i) => `<button type="button" class="pchip" data-q="${i}"><span>${esc(q)}</span></button>`).join("");
   $("board").innerHTML = `
   <div class="pw">
+    <div class="pc" id="pNotify"></div>
     <div class="pc">
       <p class="ph">發送對象<small>${members.length ? "點選一位或全體" : "目前沒有其他家庭成員"}</small></p>
       <div class="pchips" id="pTargets">${chips}</div>
@@ -87,8 +89,54 @@ function render() {
       <div class="pchips" id="pQuick">${quick}</div>
     </div>
     <button type="button" class="psend" id="pSend" disabled><svg class="ic"><use href="#i-send"/></svg><span id="pSendTxt">發送通知</span></button>
-    <p class="pwarn">⚠️ 通知會送到家人的 Android 手機，請適量使用，避免重複發送</p>
+    <p class="pwarn">⚠️ 通知會送到家人的手機（Android App、已開啟通知的 iPhone），請適量使用，避免重複發送</p>
   </div>`;
+  renderNotify();
+}
+
+/* ---------- 接收通知（iOS 網頁推播）：狀態與按鈕 ---------- */
+let notifyBusy = false;
+function renderNotify() {
+  const box = $("pNotify");
+  if (!box) return;
+  const st = WP.getStatus();
+  let head = "", info = "", btn = "";
+  if (st === "on") {
+    head = "✅ 此裝置已開啟通知"; info = "家人發送的通知會顯示在這支手機上。";
+    btn = `<button type="button" class="pbtn" data-n="test">發送測試通知</button><button type="button" class="pbtn ghost" data-n="off">關閉此裝置通知</button>`;
+  } else if (st === "default") {
+    head = "🔔 接收家人通知"; info = "按下按鈕並選擇「允許」，這支手機就能收到家人發送的通知。";
+    btn = `<button type="button" class="pbtn" data-n="on">開啟通知</button>`;
+  } else if (st === "denied") {
+    head = "🚫 通知已被拒絕"; info = "請到 iPhone「設定」→「通知」→ 找到「生活小幫手」→ 開啟「允許通知」，再回到這裡重新整理。";
+  } else if (st === "needA2HS") {
+    head = "📲 請先加入主畫面";
+    info = "iPhone 要先把網頁加入主畫面（需 iOS 16.4 以上），才能收到通知：\n1. 用 Safari 開啟本網站\n2. 點下方「分享」按鈕（方框加向上箭頭）\n3. 選「加入主畫面」→「加入」\n4. 回到主畫面，點新增的圖示開啟，再進入「通知推送」按「開啟通知」";
+  } else if (st === "nokey") {
+    head = "⚙️ 尚未完成設定"; info = "管理員需先在 assets/firebase-config.js 填入 VAPID 金鑰，才能開啟網頁通知。";
+  } else {
+    head = "此裝置不支援網頁通知"; info = "iPhone 需 iOS 16.4 以上並使用 Safari 加入主畫面；請更新系統後再試。仍可正常發送通知給家人。";
+  }
+  box.innerHTML = `<p class="ph">${head}</p><p class="pinfo">${esc(info)}</p>${btn ? `<div class="pbtns">${btn}</div>` : ""}`;
+}
+
+async function onNotify(kind) {
+  if (notifyBusy) return;
+  notifyBusy = true;
+  const bs = $("pNotify").querySelectorAll("button"); bs.forEach((b) => { b.disabled = true; });
+  try {
+    if (kind === "on") {
+      const r = await WP.enable(F, db, me);
+      toast(r === "granted" ? "已開啟通知" : "尚未允許通知", 2600, r !== "granted");
+    } else if (kind === "off") {
+      await WP.disable(F, db, me); toast("已關閉此裝置的通知");
+    } else if (kind === "test") {
+      await WP.localTest(); toast("已發出測試通知");
+    }
+  } catch (ex) {
+    console.error(ex);
+    toast(ex && ex.code === "permission-denied" ? "沒有權限儲存通知設定，請確認 Firestore 規則。" : (ex && ex.message) || "操作失敗，請稍後再試", 4200, true);
+  } finally { notifyBusy = false; renderNotify(); }
 }
 
 function syncSend() {
@@ -133,6 +181,8 @@ $("board").addEventListener("click", (e) => {
     const c = $("pContent"); c.value = QUICK[Number(q.dataset.q)] || ""; syncSend();
     return;
   }
+  const n = e.target.closest("[data-n]");
+  if (n) { onNotify(n.dataset.n); return; }
   if (e.target.closest("#pSend")) onSend();
 });
 $("board").addEventListener("input", (e) => { if (e.target.id === "pContent") syncSend(); });
@@ -202,6 +252,7 @@ async function boot() {
   $("state").hidden = true; $("board").hidden = false;
   ready = true;
   render();
+  WP.sync(F, db, me).then(renderNotify); // 已允許通知時，靜默更新此裝置的推播憑證
 }
 
 window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); }); // iOS Safari 的「上一頁」會還原整個頁面：重新載入以取得最新成員與登入狀態

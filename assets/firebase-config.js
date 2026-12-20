@@ -6,3 +6,6 @@ export const firebaseConfig = {
   messagingSenderId: "386969182966",
   appId: "1:386969182966:web:8b2bcc2c4bb92f663082d7",
 };
+
+// 網頁推播用的 VAPID 公開金鑰：Firebase 主控台 → 專案設定 → Cloud Messaging → 網頁推送憑證 → 產生金鑰組，把「金鑰組」整串貼在下面（公開金鑰，可放在程式碼中）。
+export const vapidKey = "";
