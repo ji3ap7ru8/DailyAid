@@ -2,7 +2,7 @@
 // 角色：唯一持有 Firebase 服務帳戶私鑰的中繼站。驗證 Firebase ID Token → 以 Firestore 查出發送者真正的 familyId → 轉發 FCM 推播。
 //
 // 環境設定（Workers → Settings → Variables and Secrets）：
-//   SERVICE_ACCOUNT_JSON  (Secret)  Firebase 服務帳戶金鑰 JSON 的完整內容
+//   SERVICE_ACCOUNT_JSON  (Secret)  Firebase 服務帳戶金鑰 JSON 的完整內容（也可沿用名稱以 FIREBASE_SERVICE_ACCO 開頭的既有 Secret，不必重設）
 //   FIREBASE_PROJECT_ID   (Text)    例如 ourhome-app-d472e
 //   ALLOWED_ORIGIN        (Text，選填) 網頁版網域，例如 https://ccplus2561.github.io；可用逗號分隔多個，沒設定時為 *（僅建議開發測試）
 //   ALLOWED_FAMILY_IDS    (Text，選填) 只開放特定家庭，逗號分隔；沒設定 = 不限制
@@ -92,7 +92,10 @@ async function verifyIdToken(token, env) {
 async function getGoogleToken(env) {
   const now = Math.floor(Date.now() / 1000);
   if (gTokenCache.token && gTokenCache.exp - 60 > now) return gTokenCache.token;
-  const sa = JSON.parse(env.SERVICE_ACCOUNT_JSON);
+  // 服務帳戶金鑰：優先用 SERVICE_ACCOUNT_JSON，沒有就用名稱以 FIREBASE_SERVICE_ACCO 開頭的 Secret（目前線上已有）
+  const saName = env.SERVICE_ACCOUNT_JSON ? "SERVICE_ACCOUNT_JSON" : Object.keys(env).find((k) => k.indexOf("FIREBASE_SERVICE_ACCO") === 0);
+  if (!saName) throw new Error("missing service account secret");
+  const sa = JSON.parse(env[saName]);
   if (!saKeyCache) {
     const der = b64uToBytes(sa.private_key.replace(/-----[A-Z ]+-----/g, "").replace(/\s+/g, "").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""));
     saKeyCache = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
