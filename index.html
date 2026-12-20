@@ -88,55 +88,63 @@
 
   <div id="profile" class="pv" data-view="profile" hidden>
     <h3 class="stitle">用戶設定</h3>
-    <div class="card center">
-      <div class="bigav"><span id="pAv" aria-hidden="true"></span></div>
-      <p class="lbl">帳號</p>
-      <p class="val" id="pMail"></p>
-      <p class="lbl">使用名稱</p>
-      <p class="val" id="pName"></p>
+    <div class="phead"><span id="pAv" aria-hidden="true"></span></div>
+    <div class="grp">
+      <div class="cell"><span class="k">帳號</span><span class="v" id="pMail"></span></div>
+      <div class="cell"><span class="k">使用名稱</span><span class="v" id="pName"></span></div>
     </div>
-    <div class="row"><button class="btn" data-close>取消</button><button class="btn primary" id="pEdit">編輯</button><button class="btn" id="pPw">變更密碼</button></div>
+    <div class="stack">
+      <button class="btn primary" id="pEdit">編輯</button>
+      <button class="btn" id="pPw">變更密碼</button>
+      <button class="btn plain" data-close>取消</button>
+    </div>
   </div>
 
   <div id="edit" class="pv" data-view="edit" hidden>
     <h3 class="stitle">編輯</h3>
-    <div class="card">
-      <p class="lbl">帳號</p>
-      <p class="val" id="eMail"></p>
-      <p class="lbl">使用名稱</p>
-      <div class="row"><input id="name" placeholder="使用名稱" aria-label="使用名稱" maxlength="20" autocomplete="nickname"></div>
-      <p class="lbl">大頭貼</p>
-      <div class="row"><input id="photo" type="url" placeholder="貼上圖片直接連結（https://…）" aria-label="大頭貼圖片連結" maxlength="1000" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
-      <p class="hint">Firebase 無法儲存圖片，請貼上圖片的「直接連結」（網址通常以 .jpg、.png 結尾）。清空後儲存即可移除大頭貼。</p>
+    <div class="phead"><span id="eAv" aria-hidden="true"></span></div>
+    <div class="grp">
+      <div class="cell"><span class="k">帳號</span><span class="v" id="eMail"></span></div>
+      <label class="cell"><span class="k">使用名稱</span><input id="name" placeholder="必填" aria-label="使用名稱" maxlength="20" autocomplete="nickname"></label>
+      <label class="cell"><span class="k">大頭貼</span><input id="photo" type="url" placeholder="圖片連結（https://…）" aria-label="大頭貼圖片連結" maxlength="1000" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
     </div>
-    <div class="row"><button class="btn" data-go="profile">取消</button><button class="btn primary" id="eSave">儲存</button></div>
+    <div class="stack">
+      <button class="btn primary" id="eSave">儲存</button>
+      <button class="btn plain" data-go="profile">取消</button>
+    </div>
   </div>
 
   <div id="password" class="pv" data-view="password" hidden>
     <h3 class="stitle">變更密碼</h3>
-    <div class="card">
-      <div class="fields">
-        <input id="pwCur" type="password" placeholder="目前密碼" aria-label="目前密碼" autocomplete="current-password">
-        <input id="pwNew" type="password" placeholder="新密碼（至少 6 個字元）" aria-label="新密碼" autocomplete="new-password">
-        <input id="pwNew2" type="password" placeholder="再次輸入新密碼" aria-label="確認新密碼" autocomplete="new-password">
-      </div>
+    <div class="grp">
+      <div class="cell"><input id="pwCur" type="password" placeholder="目前密碼" aria-label="目前密碼" autocomplete="current-password"></div>
+      <div class="cell"><input id="pwNew" type="password" placeholder="新密碼（至少 6 個字元）" aria-label="新密碼" autocomplete="new-password"></div>
+      <div class="cell"><input id="pwNew2" type="password" placeholder="再次輸入新密碼" aria-label="確認新密碼" autocomplete="new-password"></div>
     </div>
-    <div class="row"><button class="btn" data-go="profile">取消</button><button class="btn primary" id="pwSave">變更密碼</button></div>
+    <div class="stack">
+      <button class="btn primary" id="pwSave">變更密碼</button>
+      <button class="btn plain" data-go="profile">取消</button>
+    </div>
   </div>
 
   <div id="family" class="pv" data-view="family" hidden>
     <h3 class="stitle">家庭設定</h3>
     <div id="hasFamily" hidden>
-      <div id="members" class="card opts" hidden>
-        <button type="button" class="opt" id="optMembers" aria-expanded="false" aria-controls="memList"><span>家庭成員 <em id="memCount"></em></span><i aria-hidden="true">›</i></button>
+      <div id="members" class="grp" hidden>
+        <button type="button" class="cell opt" id="optMembers" aria-expanded="false" aria-controls="memList"><span>家庭成員 <em id="memCount"></em></span><i aria-hidden="true">›</i></button>
         <ul id="memList" hidden></ul>
       </div>
-      <div class="card opts">
-        <button type="button" class="opt" disabled><span>群組設定</span><small>暫時沒有功能</small></button>
+      <div class="grp">
+        <button type="button" class="cell opt" disabled><span>群組設定</span><small>暫時沒有功能</small></button>
       </div>
-      <code id="famId"></code>
-      <button type="button" class="btn danger" data-act="leave">退出家庭</button>
-      <div class="row"><button class="btn" data-close>取消</button><button class="btn primary" data-act="copy">複製家庭ID</button></div>
+      <div class="grp idg"><span class="k">家庭 ID</span><code id="famId"></code></div>
+      <div class="grp">
+        <button type="button" class="cell opt bad" data-act="leave"><span>退出家庭</span></button>
+      </div>
+      <div class="stack">
+        <button class="btn primary" data-act="copy">複製家庭ID</button>
+        <button class="btn plain" data-close>取消</button>
+      </div>
     </div>
     <div id="noFamily" hidden>
       <div class="card">
@@ -152,7 +160,7 @@
           <button class="btn primary" data-act="create">產生家庭 ID</button>
         </div>
       </div>
-      <div class="row"><button class="btn" data-close>取消</button></div>
+      <div class="stack"><button class="btn plain" data-close>取消</button></div>
     </div>
   </div>
 

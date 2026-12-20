@@ -141,6 +141,7 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName, getName, getPho
     renderBrand();
     paintTop();
     sheet.classList.toggle("signed", !!user);
+    sheet.classList.toggle("appview", !!user && !wizard); // 帳號相關視窗不顯示上方的「生活小幫手」標題
     document.querySelectorAll("[data-step]").forEach((s) => { s.hidden = Number(s.dataset.step) !== wizard; });
     $("wStep").textContent = "步驟 " + wizard;
     if (!user) return;
@@ -148,7 +149,8 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName, getName, getPho
     $("who").textContent = $("pMail").textContent = $("eMail").textContent = user.email;
     $("miniName").textContent = $("pName").textContent = nm;
     paintAvatar($("miniAv"), 48, nm, ph);
-    paintAvatar($("pAv"), 88, nm, ph);
+    paintAvatar($("pAv"), 96, nm, ph);
+    paintAvatar($("eAv"), 72, nm, ph);
     $("famState").textContent = profile.familyId ? "已啟用" : "未啟用";
     const has = !!profile.familyId;
     $("hasFamily").hidden = !has;
