@@ -55,8 +55,9 @@ async function sendPush({ targetUid, title, content }) {
   }
   let r = {};
   try { r = await res.json(); } catch (e) { r = {}; }
-  if (res.ok && r.ok !== false) return r;
+  if (res.ok && r.ok === true) return r;
   const s = res.status;
+  if (res.ok) throw new Error("中繼站回應異常，請確認 Cloudflare Worker 已部署為最新版"); // 例如還是預設的 Hello World 範本
   if (s === 401) throw new Error("登入驗證失敗或已過期，請重新登入後再試");
   if (s === 403) throw new Error(r.error || "沒有權限發送（帳號不在此家庭或尚未開放）");
   if (s === 400) throw new Error(r.error || "通知內容格式不正確");
