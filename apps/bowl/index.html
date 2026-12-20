@@ -13,6 +13,7 @@
 <link rel="apple-touch-icon" href="../../assets/icon-180.png">
 <link rel="icon" href="../../assets/icon-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="../../assets/senddialog.css">
 <link rel="stylesheet" href="bowl.css">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin>
@@ -37,16 +38,12 @@
       <a class="back" href="../../" aria-label="回到應用程式"><svg class="ic"><use href="#i-chev-l"/></svg><span>返回</span></a>
       <h1 id="headerBowlTitle"><i class="fa-solid fa-utensils"></i>換誰洗碗</h1>
       <button id="headerBowlSaveBtn" class="hbtn" type="button" hidden title="覆蓋儲存" aria-label="覆蓋儲存"><i class="fa-solid fa-cloud-arrow-up"></i><span>覆蓋儲存</span></button>
-      <button id="headerBowlBtn" class="hbtn icon" type="button" hidden title="換誰洗碗設定" aria-label="換誰洗碗設定"><i class="fa-solid fa-ellipsis-vertical"></i></button>
     </header>
     <main id="main">
       <div id="state" role="status"><div class="hud-load"><span class="ios-spin" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="hud-txt">載入中…</span></div></div>
       <section id="board" hidden></section>
     </main>
   </div>
-  <!-- ︙ 換誰洗碗設定：背景遮罩與右側滑出視窗（內容由 bowl.js 產生） -->
-  <div id="backdrop" class="bd"></div>
-  <div id="optionsMount"></div>
 </div>
 <div id="layer"></div>
 

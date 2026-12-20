@@ -190,7 +190,7 @@ async function flush() {
 const orderIds = () => chores().map((m) => m.id);
 const inWindow = (dateStr) => dayOffset(dateStr) >= -WINDOW.back;
 
-// 覆蓋儲存：先刪掉伺服器上整份「換誰洗碗」資料，再存入目前畫面的資料（只留歷史 5 日之後的日子）
+// 覆蓋儲存：先刪掉伺服器上整份「換誰洗碗」資料，再存入目前畫面的資料（只留歷史 6 日之後的日子）
 async function overwriteSave() {
   if (!alive) return;
   if (!bowlApi.synced()) { toast("尚未連上伺服器 Firebase，無法覆蓋儲存"); return; }
@@ -311,84 +311,10 @@ const errText = (e) => (e && e.code === "permission-denied" ? "沒有權限，�
 
 function showState(msg, action) {
   $("board").hidden = true;
-  $("headerBowlBtn").hidden = true;
   $("headerBowlSaveBtn").hidden = true;
   $("state").hidden = false;
   $("state").innerHTML = `<div class="state-msg">${esc(msg)}${action || ""}</div>`;
 }
-
-/* ---- ︙ 換誰洗碗設定（右側滑出；成員權限 = 綁定同一個家庭 ID 的家庭成員名單，只能查看） ---- */
-const panelHtml = `
-  <aside id="bowlOptionsPage" class="drawer" aria-hidden="true" aria-label="換誰洗碗設定">
-    <div class="dr-hd">
-      <h2><i class="fa-solid fa-ellipsis-vertical"></i>換誰洗碗設定</h2>
-      <a class="rb" href="../../#family" title="家庭設定" aria-label="家庭設定"><i class="fa-solid fa-gear"></i></a>
-      <button type="button" class="rb" data-a="close-options" title="關閉設定" aria-label="關閉設定"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-    <div class="dr-bd">
-      <div class="acc-card">
-        <button type="button" id="bmTrigger" class="acc-trg" aria-expanded="false" aria-controls="contentBMembers">
-          <span class="ico"><i class="fa-solid fa-user-gear"></i></span>
-          <span class="tx"><h3>成員權限</h3><p>可進入的家庭成員（僅供查看）</p></span>
-          <i class="fa-solid fa-chevron-down acc-arrow"></i>
-        </button>
-        <div id="contentBMembers" class="acc-body">
-          <div class="acc-inner">
-            <div id="bowlMembersBody" class="acc-in"><p class="center-note">讀取中…</p></div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </aside>`;
-
-let famMembers = null, famMembersBusy = false;
-function renderFamMembers() {
-  const box = $("bowlMembersBody");
-  if (!box) return;
-  const intro = `<p class="hint">只有綁定這個家庭 ID 的帳號才能進入「換誰洗碗」。這裡只能查看，家人請到「家庭設定」加入或退出。</p>`;
-  const note = (t) => `<p class="center-note">${t}</p>`;
-  if (!famMembers) { box.innerHTML = intro + note(famMembersBusy ? "讀取中…" : "讀取失敗，請稍後再開啟。"); return; }
-  if (!famMembers.length) { box.innerHTML = intro + note("找不到家庭成員。"); return; }
-  box.innerHTML = intro + `<p class="hint">可進入的成員（${famMembers.length}）</p>` + famMembers.map((m) => `
-    <div class="mem"><span class="ico"><i class="fa-solid fa-user"></i></span><span class="n">${esc(m.name)}${m.me ? " <small>（你）</small>" : ""}</span>${m.owner ? "<small>建立者</small>" : ""}</div>`).join("");
-}
-async function loadFamMembers() {
-  if (!db || !famId || famMembersBusy) return;
-  famMembersBusy = true;
-  try {
-    const snap = await F.getDocs(F.query(F.collection(db, "users"), F.where("familyId", "==", famId)));
-    const me = auth.currentUser && auth.currentUser.uid;
-    famMembers = snap.docs.map((d) => { const o = d.data(); return { uid: d.id, me: d.id === me, owner: o.familyRole === "owner", name: o.displayName || (o.email || "").split("@")[0] || "家人" }; })
-      .sort((x, y) => (y.me - x.me) || (y.owner - x.owner) || x.name.localeCompare(y.name, "zh-Hant"));
-  } catch (e) { famMembers = null; }
-  famMembersBusy = false;
-  renderFamMembers();
-}
-let optionsOpen = false;
-function setOptions(open) {
-  optionsOpen = open;
-  const page = $("bowlOptionsPage"), bd = $("backdrop");
-  page.classList.toggle("open", open);
-  page.setAttribute("aria-hidden", String(!open));
-  bd.classList.toggle("show", open);
-  if (open) {
-    $("bmTrigger").setAttribute("aria-expanded", "true"); // 打開時先展開「成員權限」
-    $("contentBMembers").classList.add("is-open");
-    renderFamMembers();
-    loadFamMembers();
-  }
-}
-$("optionsMount").innerHTML = panelHtml;
-$("bmTrigger").addEventListener("click", () => {
-  const on = $("bmTrigger").getAttribute("aria-expanded") !== "true";
-  $("bmTrigger").setAttribute("aria-expanded", String(on));
-  $("contentBMembers").classList.toggle("is-open", on);
-});
-$("optionsMount").addEventListener("click", (e) => { if (e.target.closest('[data-a="close-options"]')) setOptions(false); });
-$("backdrop").addEventListener("click", () => setOptions(false));
-$("headerBowlBtn").addEventListener("click", () => setOptions(true));
-$("headerBowlSaveBtn").addEventListener("click", () => overwriteSave());
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && optionsOpen) setOptions(false); });
 
 /* ---- 離開頁面前先把還沒保存的修改存完（OurHome 是單頁切換時 unmount 會保存；這裡是換頁，所以多等一下） ---- */
 const hasPending = () => dirty || saving;
@@ -454,7 +380,7 @@ async function boot() {
   // 換誰洗碗資料：families/{家庭ID}/bowl_*，即時同步
   await bowlApi.bind(F, db, fid);
   $("state").hidden = true; $("board").hidden = false;
-  $("headerBowlBtn").hidden = false; $("headerBowlSaveBtn").hidden = false;
+  $("headerBowlSaveBtn").hidden = false;
   ready = true;
   mount($("board"));
 }

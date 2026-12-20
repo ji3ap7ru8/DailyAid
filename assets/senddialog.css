@@ -1,0 +1,36 @@
+/* 通用發送對話框模板（換誰洗碗 / 公告欄 / LINE 推送共用）：主題色用 --primary-color（沒設定時為藍色），深色模式由外層 .dark 切換 */
+.sdov{position:fixed;top:0;right:0;bottom:0;left:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.45)}
+.sdbox{position:relative;width:100%;max-width:440px;max-height:92vh;max-height:92dvh;overflow-y:auto;padding:30px 28px 26px;border:3.5px solid #111827!important;border-radius:34px;background:#fff;color:#1e293b;box-shadow:-8px 8px 0 var(--primary-color,#0284c7);animation:sdpop .26s cubic-bezier(.2,1.3,.4,1);transform-origin:80% 100%;font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Microsoft JhengHei",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+@keyframes sdpop{from{transform:scale(.85);opacity:0}to{transform:scale(1);opacity:1}}
+.sdbox h3{padding:0 36px;text-align:center;font-size:20px;font-weight:900;line-height:1.3;word-break:break-word;color:#1e293b}
+.sdbox .ssub{margin-top:4px;text-align:center;font-size:12px;font-weight:700;color:#64748b}
+.sdx{position:absolute;top:18px;right:18px;width:32px;height:32px;border-radius:50%;background:#e2e8f0;color:#64748b;font-size:14px;display:grid;place-items:center;transition:transform .1s}
+.sdx:active{transform:scale(.9)}
+.sdhead{display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px;font-size:12px;font-weight:900;color:#64748b}
+.sdhead button{min-height:32px;padding:0 4px;color:var(--primary-color,#0284c7);font-weight:900;font-size:12px}
+.sdgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:34vh;overflow-y:auto}
+.sditem{display:flex;align-items:center;gap:8px;min-height:48px;padding:10px;border:2px solid #e2e8f0;border-radius:16px;background:#fff;cursor:pointer;min-width:0;transition:transform .1s,border-color .15s,background .15s}
+.sditem:active{transform:scale(.98)}
+.sditem.on{border-color:var(--primary-color,#0284c7);background:#e0f2fe}
+.sditem input{width:20px;height:20px;flex:none;accent-color:#059669}
+.sditem span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:700;color:#1e293b}
+.sdnone{padding:16px 0;text-align:center;font-size:14px;font-weight:500;color:#64748b;grid-column:1/-1}
+.sdmsg{min-height:18px;margin-top:8px;font-size:12px;font-weight:700;color:#dc2626;text-align:center}
+.sdbtn{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:50px;margin-top:6px;border:3px solid #111827;border-radius:16px;background:var(--primary-color,#0284c7);color:#fff;font-size:16px;font-weight:900;box-shadow:3px 3px 0 #111827;transition:transform .08s,box-shadow .08s,opacity .15s}
+.sdbtn:disabled{opacity:.4}
+.sdbtn:active:not(:disabled){transform:translate(3px,3px);box-shadow:0 0 0 transparent}
+.sdbtn.gray{background:#f1f5f9;color:#334155}
+.sdnames{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;max-height:22vh;overflow-y:auto;margin:10px 0}
+.sdnames span{padding:3px 12px;border-radius:999px;background:var(--primary-color,#0284c7);color:#fff;font-size:14px;font-weight:900}
+.sdcount{margin-top:4px;text-align:center;font-size:12px;font-weight:700;color:#64748b}
+.sdrow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.sdrow .sdbtn{margin-top:0}
+.dark .sdbox{background:#0f172a;color:#f1f5f9;border-color:#e2e8f0!important}
+.dark .sdbox h3,.dark .sditem span{color:#f1f5f9}
+.dark .sdbox .ssub,.dark .sdhead,.dark .sdcount,.dark .sdnone{color:#94a3b8}
+.dark .sdx{background:#334155;color:#cbd5e1}
+.dark .sditem{background:#1e293b;border-color:#475569}
+.dark .sditem.on{border-color:var(--primary-color,#0284c7);background:#0c4a6e}
+.dark .sdbtn{border-color:#e2e8f0;box-shadow:3px 3px 0 #e2e8f0}
+.dark .sdbtn.gray{background:#334155;color:#f1f5f9}
+

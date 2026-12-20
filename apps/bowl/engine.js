@@ -2,8 +2,8 @@
 // 一天的紀錄：{ clear: 成員id|null, wash: 成員id|null, off: 是否休假 }
 // （原型 bowl.html 用 "---" / "休假" 字串；這裡改用 null / off，並以成員 id 取代名字，之後改名不會斷）
 
-export const WINDOW = { back: 5, ahead: 5 }; // 歷史 5 天 + 今天 + 未來 5 天（畫面可再往後新增，最多到 MAX_AHEAD）
-export const MAX_AHEAD = 30;
+export const WINDOW = { back: 6, ahead: 6 }; // 歷史 6 天（唯一不能編輯的範圍）+ 今天 + 未來 6 天（畫面可再往後新增，最多到 MAX_AHEAD）
+export const MAX_AHEAD = 365;
 export const MAX_MEMBERS = 8;
 export const MAX_NAME = 6;
 export const MIN_CHORE = 2; // 至少 2 人輪值才有「輪流」可言
