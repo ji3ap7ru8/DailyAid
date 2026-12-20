@@ -1,5 +1,6 @@
 import { firebaseConfig } from "../../assets/firebase-config.js";
 import { visibleApps, setBrand } from "../../assets/apps.js";
+import { sendLineMessages, openSendDialog, closeSendDialog, parseLineCfg } from "../linepush/send.js";
 const LOADING = '<div class="hud-load in"><span class="ios-spin" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="hud-txt">載入中…</span></div>'; // 載入中：iOS 風格轉圈圈＋文字
 
 // 公告欄：資料存在 families/{家庭ID}/notices/{公告ID}，只有已加入該家庭的成員能讀寫；筆數沒有上限。
@@ -27,6 +28,7 @@ const style = (n) => { const c = expired(n) ? PALETTE.expired : PALETTE[n.color]
 
 let famId = "", AU = null, F = null, db = null, auth = null, col = null, unsub = null;
 let notes = [], loaded = false, sortBy = "pinned", nick = "", uid = "", formClose = null;
+let cfg = { relayUrl: "", botToken: "", targets: [] }, cfgErr = "", unsubCfg = null; // 家庭設定 > LINE Notify（發送便利貼用）
 
 function toast(msg, ms = 2500) {
   let t = $("toast");
@@ -87,6 +89,7 @@ function openDetail(id) {
   const link = safeUrl(n.link);
   const m = modal(`
     <div class="sheet" style="${style(n)};transform:rotate(-1deg)">
+      <button type="button" data-send class="x snd" aria-label="發送到 LINE">${ic("send")}</button>
       <button type="button" data-close class="x" aria-label="關閉">${ic("x")}</button>
       <div class="tags"><span class="tag">${esc(n.tag)}</span>${expired(n) ? '<span class="flag">已過期</span>' : n.isPinned ? `<span class="red" style="font-weight:900;font-size:14px">${ic("pin", "fill")} 已置頂</span>` : ""}</div>
       <h2>${esc(n.title)}</h2>
@@ -98,6 +101,68 @@ function openDetail(id) {
       </div>
     </div>`);
   m.querySelector("[data-close]").onclick = () => m.remove();
+  m.querySelector("[data-send]").onclick = () => {
+    if (cfgErr) return toast(cfgErr, 4500);
+    openSendDialog({
+      title: "發送便利貼",
+      subtitle: n.title || "家庭公告",
+      confirmText: `確定要發送「${n.title || "這張便利貼"}」嗎？`,
+      targets: cfg.targets,
+      buildMessages: () => [buildNoteFlex(notes.find((x) => x.id === id) || n)], // 按下「確定發送」當下才組訊息，內容一定是最新的
+      send: (ids, messages) => sendLineMessages(cfg, ids, messages),
+      onDone: (c) => toast(`已發送給 ${c} 位`),
+    });
+  };
+}
+
+// ---------- 發送便利貼到 LINE（與畫面上的便利貼相同，不含發送／關閉按鈕）----------
+const cut = (v, max) => { const t = String(v == null ? "" : v); return t.length > max ? t.slice(0, max - 1) + "…" : t; };
+function buildNoteFlex(n) {
+  const c = expired(n) ? PALETTE.expired : PALETTE[n.color] || PALETTE.gray;
+  const link = safeUrl(n.link);
+  const lines = String(n.content || "").split("\n").slice(0, 40);
+
+  const tagBox = { type: "box", layout: "vertical", flex: 0, borderWidth: "2px", borderColor: c.text, cornerRadius: "4px", paddingStart: "8px", paddingEnd: "8px", paddingTop: "1px", paddingBottom: "1px",
+    contents: [{ type: "text", text: cut(n.tag, 8), size: "sm", weight: "bold", color: c.text }] };
+  const flag = expired(n)
+    ? { type: "text", text: "已過期", size: "xs", weight: "bold", color: "#6b7280", flex: 0, gravity: "center" }
+    : n.isPinned ? { type: "text", text: "📌 已置頂", size: "sm", weight: "bold", color: "#dc2626", flex: 0, gravity: "center" } : null;
+
+  const body = [
+    { type: "box", layout: "horizontal", spacing: "md", alignItems: "center", contents: flag ? [tagBox, flag] : [tagBox] },
+    { type: "text", text: cut(n.title || "（無標題）", 100), size: "xl", weight: "bold", color: c.text, wrap: true, margin: "md" },
+  ];
+  if (n.content) {
+    body.push({ type: "box", layout: "vertical", margin: "md",
+      contents: lines.flatMap((ln, i) => [
+        { type: "text", text: ln.trim() ? ln : " ", size: "md", weight: "bold", color: c.text, wrap: true, margin: i ? "sm" : "none" },
+        { type: "separator", margin: "sm", color: "#00000024" },
+      ]) });
+  }
+  if (link) body.push({ type: "text", text: "🔗 開啟附加連結", size: "sm", weight: "bold", color: "#1d4ed8", margin: "lg", action: { type: "uri", label: "開啟連結", uri: cut(link, 1000) } });
+
+  body.push({ type: "separator", margin: "lg", color: "#00000033" });
+  body.push({ type: "box", layout: "horizontal", margin: "md", alignItems: "flex-end",
+    contents: [
+      { type: "box", layout: "vertical", flex: 1, spacing: "xs", contents: [
+        { type: "text", text: `📅 ${n.publishDate || ""} ${n.publishTime || ""}`.trim(), size: "xs", weight: "bold", color: c.text, wrap: true },
+        { type: "text", text: `🕒 ${!n.expireDate ? "永久顯示" : `截止 ${n.expireDate || ""} ${n.expireTime || ""}`.trim()}`, size: "xs", weight: "bold", color: c.text, wrap: true },
+      ] },
+      { type: "text", text: `👤 ${n.author || ""}`, size: "lg", weight: "bold", color: c.text, align: "end", flex: 0, gravity: "bottom" },
+    ] });
+
+  return {
+    type: "flex",
+    altText: cut(`家庭公告：${n.title || n.content || "便利貼"}（${n.author || ""}）`, 380),
+    contents: {
+      type: "bubble", size: "mega",
+      body: { type: "box", layout: "vertical", paddingAll: "0px", backgroundColor: c.bg,
+        contents: [
+          { type: "box", layout: "vertical", height: "10px", backgroundColor: c.border, contents: [] },
+          { type: "box", layout: "vertical", paddingAll: "18px", contents: body },
+        ] },
+    },
+  };
 }
 
 /* ---------------- 管理：新增 / 編輯 / 刪除 ---------------- */
@@ -362,6 +427,9 @@ async function boot() {
   }
 
   col = F.collection(db, "families", fid, "notices");
+  // 家庭設定 > LINE Notify（中繼站 URL、Bot Token、接收對象）：即時同步，發送便利貼時使用
+  unsubCfg = F.onSnapshot(F.doc(db, "families", fid, "settings", "lineNotify"), (s2) => { cfg = parseLineCfg(s2.data()); cfgErr = ""; },
+    (err) => { cfgErr = err && err.code === "permission-denied" ? "沒有權限，請確認 Firestore 規則已開放 families/{家庭ID}/settings。" : "LINE Notify 設定讀取失敗，請稍後再試。"; });
   $("state").hidden = true; $("board").hidden = false; $("manageBtn").hidden = false;
   document.querySelector(".sorts").innerHTML = SORTS.map(([v, t]) => `<button type="button" data-sort="${v}" aria-pressed="false">${t}</button>`).join("");
   render();
@@ -378,7 +446,7 @@ $("main").addEventListener("click", (e) => {
   const b = e.target.closest("[data-open]");
   if (b) openDetail(b.dataset.open);
 });
-window.addEventListener("pagehide", () => { if (unsub) unsub(); });
+window.addEventListener("pagehide", () => { if (unsub) unsub(); if (unsubCfg) unsubCfg(); closeSendDialog(); });
 // iOS Safari 的「上一頁」會直接還原整個頁面（bfcache），即時監聽已在 pagehide 中斷：還原時重新載入才會繼續同步
 window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 // 輸入時鍵盤會蓋住下半部：聚焦後把欄位捲到可見範圍

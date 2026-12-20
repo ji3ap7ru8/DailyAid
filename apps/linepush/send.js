@@ -23,6 +23,19 @@ export async function sendLineMessages(cfg, userIds, messages) {
   return m ? Number(m[1]) : userIds.length;
 }
 
+// 把 families/{家庭ID}/settings/lineNotify 讀到的資料整理成 { relayUrl, botToken, targets }（壞掉或重複的接收對象直接略過）；公告欄與 LINE推播共用
+export function parseLineCfg(d) {
+  d = d || {};
+  const url = typeof d.relayUrl === "string" ? d.relayUrl.trim() : "", tok = typeof d.botToken === "string" ? d.botToken.trim() : "", seen = new Set(), targets = [];
+  (Array.isArray(d.targets) ? d.targets : []).forEach((x) => {
+    const userId = String((x && (x.userId || x.botId)) || "").trim();
+    if (!userId || /\s/.test(userId) || seen.has(userId.toLowerCase())) return;
+    seen.add(userId.toLowerCase());
+    targets.push({ name: String((x && x.name) || "").trim().slice(0, 20), userId });
+  });
+  return { relayUrl: /^https:\/\/\S+$/.test(url) ? url : "", botToken: /\s/.test(tok) ? "" : tok, targets };
+}
+
 export function closeSendDialog() { const el = document.getElementById(ID); if (el) el.remove(); }
 
 // title 主題；subtitle 可省略；targets 接收對象 [{name,userId}]；buildMessages() 按下「確定發送」當下才組訊息；send(ids, messages) 實際送出；onDone(n) 送出成功後
