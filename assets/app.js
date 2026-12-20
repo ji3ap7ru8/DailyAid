@@ -301,12 +301,12 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName, getName, getPho
   // 只記住 Email；密碼交給瀏覽器／iCloud 鑰匙圈保管
   const KEY = "dailyaid.email";
   function remember(mail, pw, keep) {
-    try { keep ? localStorage.setItem(KEY, mail) : localStorage.removeItem(KEY); } catch {}
+    try { keep ? localStorage.setItem(KEY, mail) : localStorage.removeItem(KEY); } catch (e) { /* 無痕模式 */ }
     if (keep && window.PasswordCredential) {
       navigator.credentials.store(new PasswordCredential({ id: mail, password: pw })).catch(() => {});
     }
   }
-  try { $("user").value = localStorage.getItem(KEY) || ""; } catch {}
+  try { $("user").value = localStorage.getItem(KEY) || ""; } catch (e) { /* 無痕模式 */ }
 
   async function connect() {
     const V = "https://www.gstatic.com/firebasejs/10.12.2";

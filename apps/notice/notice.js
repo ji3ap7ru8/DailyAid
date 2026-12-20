@@ -4,7 +4,7 @@ const LOADING = '<div class="hud-load in"><span class="ios-spin" aria-hidden="tr
 
 // 公告欄：資料存在 families/{家庭ID}/notices/{公告ID}，只有已加入該家庭的成員能讀寫；筆數沒有上限。
 const $ = (id) => document.getElementById(id);
-const esc = (s = "") => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const esc = (s = "") => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ic = (n, cls = "") => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
 const safeUrl = (u) => (/^https?:\/\//i.test(u || "") ? u : "");
 const stamp = (d, t, fb) => new Date(`${d}T${t || fb}`);
@@ -34,7 +34,7 @@ function toast(msg, ms = 2500) {
   t.textContent = msg; t.classList.add("show");
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), ms);
 }
-const errText = (e) => (e?.code === "permission-denied" ? "沒有權限，請確認 Firestore 規則已更新（公告欄）。" : e?.message || "儲存失敗，請稍後再試");
+const errText = (e) => (e && e.code === "permission-denied" ? "沒有權限，請確認 Firestore 規則已更新（公告欄）。" : (e && e.message) || "儲存失敗，請稍後再試");
 
 function sorted() {
   const pub = (n) => stamp(n.publishDate, n.publishTime, "00:00");
@@ -142,10 +142,10 @@ function openManage() {
 
 /* ---------------- 新增 / 編輯表單（三頁） ---------------- */
 function openForm(n = null) {
-  formClose?.(true);
+  if (formClose) formClose(true);
   const d = n || { tag: "一般", isPinned: false, title: "", content: "", link: "", status: "綁定期限",
     publishDate: ymd(), publishTime: hm(), expireDate: ymd(new Date(Date.now() + 864e5)), expireTime: hm() };
-  const author = n?.author || nick;
+  const author = (n && n.author) || nick;
   const st = { tag: d.tag, isPinned: !!d.isPinned };
 
   const opt = (kind, v) => `<button type="button" role="radio" class="opt" data-opt="${kind}" data-v="${esc(v)}">${ic("check")}<span>${esc(v)}</span></button>`;
@@ -267,7 +267,7 @@ function openForm(n = null) {
   const initial = snapshot();
 
   const prevFocus = document.activeElement;
-  const teardown = () => { formClose = null; ov.classList.add("hide"); setTimeout(() => ov.remove(), 220); prevFocus?.focus?.({ preventScroll: true }); };
+  const teardown = () => { formClose = null; ov.classList.add("hide"); setTimeout(() => ov.remove(), 220); if (prevFocus && prevFocus.focus) prevFocus.focus({ preventScroll: true }); };
   const close = (force = false) => {
     if (!force && snapshot() !== initial && !confirm("內容尚未儲存，確定要放棄嗎？")) return false;
     teardown(); return true;
@@ -289,14 +289,14 @@ function openForm(n = null) {
     if (bad) return showErr(bad);
     if (page < LAST) return goPage(page + 1); // Enter 也是下一頁，不會提早送出
     for (let i = 1; i < LAST; i++) { const m = checkPage(i); if (m) { goPage(i); return showErr(m); } }
-    const id = n?.id || F.doc(col).id;
+    const id = (n && n.id) || F.doc(col).id;
     const rec = {
       id, tag: st.tag, color: TAG_COLOR[st.tag], isPinned: st.isPinned,
-      author, authorUid: n?.authorUid || uid,
+      author, authorUid: (n && n.authorUid) || uid,
       title: el("title").value.trim(), content: el("content").value.trim(), link: el("link").value.trim(),
       status: "綁定期限", publishDate: el("publishDate").value, publishTime: el("publishTime").value,
       expireDate: el("expireDate").value, expireTime: el("expireTime").value,
-      createdAt: n?.createdAt || Date.now(),
+      createdAt: (n && n.createdAt) || Date.now(),
     };
     const btn = f.querySelector("[type=submit]");
     btn.disabled = true;
@@ -378,7 +378,7 @@ $("main").addEventListener("click", (e) => {
   const b = e.target.closest("[data-open]");
   if (b) openDetail(b.dataset.open);
 });
-window.addEventListener("pagehide", () => unsub?.());
+window.addEventListener("pagehide", () => { if (unsub) unsub(); });
 // iOS Safari 的「上一頁」會直接還原整個頁面（bfcache），即時監聽已在 pagehide 中斷：還原時重新載入才會繼續同步
 window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 // 輸入時鍵盤會蓋住下半部：聚焦後把欄位捲到可見範圍
