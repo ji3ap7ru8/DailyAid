@@ -5,7 +5,7 @@ export const APPS = [
   { name: "公告欄", icon: "assets/icon-notice.png", url: "apps/notice/", family: true },
   { name: "生活卡", icon: "assets/icon-lifecard.png", url: "apps/lifecard/", family: true },
   { name: "LINE 推送", icon: "assets/icon-linepush.png", url: "apps/linepush/", family: true }, // LINE 推送：資料（中繼站、Bot Token、接收對象）存在家庭 ID 內，需要綁定家庭 ID
-  { name: "通知推送", icon: "assets/icon-192.png", url: "apps/push/", family: true }, // 通知推送：iOS 網頁版負責發送、Android App 負責接收；需要綁定家庭 ID。尚未設計專屬 Logo，先暫用預設圖示（之後改成 assets/icon-push.png 即可）
+  { name: "App 推送", icon: "assets/icon-push.png", url: "apps/push/", family: true }, // App 推送：可發送通知給家人，iPhone（加入主畫面）、電腦瀏覽器與 Android App 皆可接收；需要綁定家庭 ID
   { name: "換誰洗碗", icon: "assets/icon-bowl.png", url: "apps/bowl/", family: true }, // 換誰洗碗（由 OurHome 搬來）：成員與排班存在家庭 ID 內（families/{家庭ID}/bowl_*），需要綁定家庭 ID；發送用家庭設定的 LINE Notify
   { name: "我的筆記", icon: "assets/icon-memo.png", url: "apps/memo/" }, // 我的筆記、記帳本：各自獨立的應用程式，不需要綁定家庭 ID（資料存本機，登入後同步到自己的帳號）
   { name: "記帳本", icon: "assets/icon-ledger.png", url: "apps/ledger/" },

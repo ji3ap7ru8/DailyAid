@@ -197,7 +197,7 @@ async function handle(req, env) {
   const familyId = sender && sender.familyId;
   if (!familyId) throw new HttpError(403, "尚未加入家庭，無法發送通知");
   const allowed = list(env.ALLOWED_FAMILY_IDS);
-  if (allowed.length && allowed.indexOf(familyId) < 0) throw new HttpError(403, "此家庭尚未開放通知推送");
+  if (allowed.length && allowed.indexOf(familyId) < 0) throw new HttpError(403, "此家庭尚未開放App 推送");
   if (!/^[A-Za-z0-9_.~%-]+$/.test(familyId)) throw new HttpError(403, "家庭 ID 格式不支援推播");
 
   const data = {};

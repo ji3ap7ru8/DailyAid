@@ -2,7 +2,7 @@ import { firebaseConfig } from "../../assets/firebase-config.js";
 import { visibleApps, setBrand } from "../../assets/apps.js";
 import * as WP from "../../assets/webpush.js";
 
-// 通知推送（獨立應用程式）— 可「發送」給家人；iOS 網頁版（加入主畫面後）與 Android App 皆可「接收」。
+// App 推送（獨立應用程式）— 可「發送」給家人；iOS 網頁版（加入主畫面後）與 Android App 皆可「接收」。
 // 流程：登入 Firebase → 取 ID Token → 呼叫 Cloudflare Worker（Authorization: Bearer <ID Token>）→ Worker 驗證身分與家庭權限後轉發 FCM。
 // 網頁上不放任何固定密鑰；familyId 一律由 Worker 依 Firestore 的 users/{uid} 判定，這裡不傳。
 const WORKER_URL = "https://dailyaid-push.m11411002.workers.dev";
@@ -111,7 +111,7 @@ function renderNotify() {
     head = "🚫 通知已被拒絕"; info = "請到 iPhone「設定」→「通知」→ 找到「生活小幫手」→ 開啟「允許通知」，再回到這裡重新整理。";
   } else if (st === "needA2HS") {
     head = "📲 請先加入主畫面";
-    info = "iPhone 要先把網頁加入主畫面（需 iOS 16.4 以上），才能收到通知：\n1. 用 Safari 開啟本網站\n2. 點下方「分享」按鈕（方框加向上箭頭）\n3. 選「加入主畫面」→「加入」\n4. 回到主畫面，點新增的圖示開啟，再進入「通知推送」按「開啟通知」";
+    info = "iPhone 要先把網頁加入主畫面（需 iOS 16.4 以上），才能收到通知：\n1. 用 Safari 開啟本網站\n2. 點下方「分享」按鈕（方框加向上箭頭）\n3. 選「加入主畫面」→「加入」\n4. 回到主畫面，點新增的圖示開啟，再進入「App 推送」按「開啟通知」";
   } else if (st === "nokey") {
     head = "⚙️ 尚未完成設定"; info = "管理員需先在 assets/firebase-config.js 填入 VAPID 金鑰，才能開啟網頁通知。";
   } else {
@@ -239,7 +239,7 @@ async function boot() {
   $("logoutBtn").disabled = false;
   const fid = prof.familyId || "";
   if (!fid) { // 只有綁定家庭 ID 才能使用
-    showState("通知推送只能在家庭中使用\n請先回到首頁，點右上角帳號加入或建立家庭。", '<br><a href="../../">回到首頁</a>');
+    showState("App 推送只能在家庭中使用\n請先回到首頁，點右上角帳號加入或建立家庭。", '<br><a href="../../">回到首頁</a>');
     return;
   }
 

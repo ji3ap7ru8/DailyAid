@@ -1,5 +1,5 @@
 // 先向伺服器確認有沒有新版（更新後立刻生效），沒網路才用快取；只處理本站檔案，Firebase 等外部請求不經手。
-const CACHE = "dailyaid-offline-v1";
+const CACHE = "dailyaid-offline-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));

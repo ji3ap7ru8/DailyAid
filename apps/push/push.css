@@ -1,4 +1,4 @@
-/* 通知推送：固定藍色配色（不隨深色模式變化）；為獨立應用程式，樣式不依賴其他應用程式 */
+/* App 推送：固定藍色配色（不隨深色模式變化）；為獨立應用程式，樣式不依賴其他應用程式 */
 :root{color-scheme:light;--bg:#f1f6fd;--bar:#dbeafe;--line:#bfdbfe;--ink:#0f2547;--sub:#1e40af;--main:#2563eb;--main-d:#1d4ed8;--slate:#64748b;--fline:#e2e8f0;
   --top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px);--left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
