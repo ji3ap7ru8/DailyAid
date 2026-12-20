@@ -1,6 +1,5 @@
-:root{color-scheme:light dark;--bg:#EEF4FB;--card:#fff;--label:#17263F;--sub:#5D6B82;--sep:rgba(40,70,120,.16);--tint:#2F62B8;--on:#fff;--fill:rgba(47,98,184,.09);--bar:#fff;--danger:#C8372D;--field:#F6F8FC;--cardfill:#FBF8F1;
+:root{color-scheme:light;--bg:#EEF4FB;--card:#fff;--label:#17263F;--sub:#5D6B82;--sep:rgba(40,70,120,.16);--tint:#2F62B8;--on:#fff;--fill:rgba(47,98,184,.09);--bar:#fff;--danger:#C8372D;--field:#F6F8FC;--cardfill:#FBF8F1;
   --top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px);--left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px)}
-@media (prefers-color-scheme:dark){:root{--bg:#0C1422;--card:#172338;--label:#F1F5FC;--sub:#A5B2C8;--sep:rgba(160,190,240,.18);--tint:#8AB4F8;--on:#0C1422;--fill:rgba(138,180,248,.13);--bar:#121C2E;--danger:#FF8A80;--field:#0F1A2D;--cardfill:#3A3935}}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{height:100%;overflow:hidden}
@@ -88,7 +87,6 @@ body.locked #main{overflow:hidden}
 .picfail{padding:16px;font-size:14px;font-weight:800;color:#64748b;text-align:center;word-break:break-all}
 /* 全螢幕放大 */
 .fs{position:fixed;top:0;right:0;bottom:0;left:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);touch-action:none;color:#17263F;animation:fade .18s}
-@media (prefers-color-scheme:dark){.fs{background:rgba(2,6,15,.92);color:#F1F5FC}}
 .fsx{position:absolute;top:calc(16px + var(--top));right:calc(16px + var(--right));z-index:2;width:44px;height:44px;border-radius:50%;background:#fff;color:#334155;border:1px solid #cbd5e1;box-shadow:0 2px 8px rgba(0,0,0,.2);display:grid;place-items:center;font-size:20px}
 .fst{position:absolute;top:calc(22px + var(--top));left:calc(20px + var(--left));right:80px;font-size:18px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fscard{width:85vw;max-width:28rem;padding:20px;border-radius:24px;background:#fff;color:#0f172a;box-shadow:0 20px 50px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;touch-action:none;cursor:pointer;transition:transform .2s}
@@ -189,20 +187,6 @@ select.fld{background-image:linear-gradient(45deg,transparent 50%,var(--sub) 50%
   #sideList a img{border-radius:8px}
   #sideList a:hover{background:var(--fill)}
   #sideList a.on{background:var(--fill);color:var(--tint);font-weight:800}
-}
-@media (min-width:900px) and (min-height:500px) and (prefers-color-scheme:dark){
-  #side{background:#172338;color:#F1F5FC;border-color:rgba(160,190,240,.18);--tint:#8AB4F8;--fill:rgba(138,180,248,.13)}
-  #side .item,#side .item .ic{color:#A5B2C8}
-  #side .item.on,#side .item:hover{color:var(--tint)}
-  #sideList a,#sideAcct .sub-link,#acctWho b{color:#F1F5FC}
-  #sideAcct .logout{color:#FF8A80}
-  #memList li{color:#F1F5FC}
-  #members h5{color:#A5B2C8}
-  #memList em{color:#0C1422}
-  #memList .memerr{color:#FF8A80}
-  #acctWho{color:#A5B2C8}
-  #sideList a.on{color:var(--tint)}
-  #sideList{border-color:rgba(160,190,240,.18)}
 }
 
 /* iOS 風格載入動畫（12 根細條依序淡出）＋「載入中…」文字 */

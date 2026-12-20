@@ -225,20 +225,6 @@ label.grow{flex:1;min-height:0;display:flex;flex-direction:column}
   #sideList a:hover{background:var(--fill)}
   #sideList a.on{background:var(--fill);color:var(--tint);font-weight:800}
 }
-@media (min-width:900px) and (min-height:500px) and (prefers-color-scheme:dark){
-  #side{background:#172338;color:#F1F5FC;border-color:rgba(160,190,240,.18);--tint:#8AB4F8;--fill:rgba(138,180,248,.13)}
-  #side .item,#side .item .ic{color:#A5B2C8}
-  #side .item.on,#side .item:hover{color:var(--tint)}
-  #sideList a,#sideAcct .sub-link,#acctWho b{color:#F1F5FC}
-  #sideAcct .logout{color:#FF8A80}
-  #memList li{color:#F1F5FC}
-  #members h5{color:#A5B2C8}
-  #memList em{color:#0C1422}
-  #memList .memerr{color:#FF8A80}
-  #acctWho{color:#A5B2C8}
-  #sideList a.on{color:var(--tint)}
-  #sideList{border-color:rgba(160,190,240,.18)}
-}
 
 /* ===== 新增 / 編輯表單：文字再放大 ===== */
 .dlg{height:min(44rem,94vh);height:min(44rem,94dvh)}

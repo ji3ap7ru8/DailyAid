@@ -13,10 +13,9 @@ const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&":
 let current = null; // 同一時間只留一個一般提示，新的取代舊的（避免疊成一排）
 
 export function showNotice({ msg = "", title = "", icon = "", button = "", ms = 3200, pos = "top", error = false, sticky = false, key = "" } = {}) {
-  const dark = !!(document.getElementById("page") && document.getElementById("page").classList.contains("dark"));
   const el = document.createElement("div");
   el.setAttribute("role", error ? "alert" : "status");
-  el.className = `sys-notice sys-notice--${pos}${error ? " sys-notice--err" : ""}${dark ? " dark" : ""}`;
+  el.className = `sys-notice sys-notice--${pos}${error ? " sys-notice--err" : ""}`;
   const ic = icon || (error ? "fa-solid fa-triangle-exclamation" : "fa-solid fa-circle-info");
   el.innerHTML =
     `<i class="${esc(ic)} sys-notice__icon"></i>` +

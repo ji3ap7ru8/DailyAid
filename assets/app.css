@@ -1,7 +1,6 @@
 /* 配色取自吉祥物：毛衣藍、領巾天藍、褲子黃、帽子苔綠 */
-:root{color-scheme:light dark;--bg:#EEF4FB;--card:#fff;--label:#17263F;--sub:#5D6B82;--sep:rgba(40,70,120,.16);--tint:#2F62B8;--on:#fff;--fill:rgba(47,98,184,.09);--bar:rgba(255,255,255,.8);--hero:#CDE6F7;--sun:#F4C542;--moss:#6F8F4E;--danger:#C8372D;
+:root{color-scheme:light;--bg:#EEF4FB;--card:#fff;--label:#17263F;--sub:#5D6B82;--sep:rgba(40,70,120,.16);--tint:#2F62B8;--on:#fff;--fill:rgba(47,98,184,.09);--bar:rgba(255,255,255,.8);--hero:#CDE6F7;--sun:#F4C542;--moss:#6F8F4E;--danger:#C8372D;
   --top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px);--left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px)}
-@media (prefers-color-scheme:dark){:root{--bg:#0C1422;--card:#172338;--label:#F1F5FC;--sub:#A5B2C8;--sep:rgba(160,190,240,.18);--tint:#8AB4F8;--on:#0C1422;--fill:rgba(138,180,248,.13);--bar:rgba(18,28,46,.82);--hero:#1E3A5C;--moss:#A8C686;--danger:#FF8A80}}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{height:100%;overflow:hidden}

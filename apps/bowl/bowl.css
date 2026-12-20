@@ -1,10 +1,9 @@
 /* 換誰洗碗：版面與「公告欄」相同的全寬自動調整（手機、平板、電腦），不再固定手機直向窄欄，也沒有背景圖形。 */
-:root{color-scheme:light dark;
+:root{color-scheme:light;
   --primary-color:#0284c7;--primary-light:#e0f2fe;--primary-dark:#0369a1;
   --bg:#f1f5f9;--card:#fff;--ink:#0f172a;--sub:#64748b;--line:rgba(100,116,139,.22);--bar:#e0f2fe;--chip:rgba(2,132,199,.1);
   --clear:#ea580c;--wash:#0284c7;--vac:#d97706;--ok:#059669;--danger:#dc2626;
   --top:env(safe-area-inset-top,0px);--bottom:env(safe-area-inset-bottom,0px);--left:env(safe-area-inset-left,0px);--right:env(safe-area-inset-right,0px)}
-@media (prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#162033;--ink:#f1f5f9;--sub:#94a3b8;--line:rgba(148,163,184,.24);--bar:#0f2a44;--chip:rgba(56,189,248,.14);--clear:#fb923c;--wash:#38bdf8}}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 html,body{height:100%;overflow:hidden}
@@ -28,7 +27,6 @@ i.fa-solid{font-style:normal}
 .back:active{background:rgba(255,255,255,.85)}
 .hbtn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;background:var(--primary-color);color:#fff;font-weight:800;font-size:15px;white-space:nowrap}
 .hbtn:active{transform:scale(.95)}
-@media (prefers-color-scheme:dark){.back{background:rgba(255,255,255,.1)}.back:active{background:rgba(255,255,255,.2)}}
 @media (max-width:380px){.hbtn span{display:none}.hbtn{width:44px;padding:0}}
 #main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding:0 calc(14px + var(--right)) calc(32px + var(--bottom)) calc(14px + var(--left))}
 #board{max-width:1040px;margin:0 auto}
@@ -125,17 +123,13 @@ i.fa-solid{font-style:normal}
 .sys-notice--top { top: calc(env(safe-area-inset-top, 0px) + 12px); transform: translate(-50%, -14px); }
 .sys-notice--bottom { bottom: 7rem; transform: translate(-50%, 14px); }
 .sys-notice.is-in { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-.sys-notice.dark { background: color-mix(in srgb, var(--primary-color) 24%, #0f172a); color: #f1f5f9; }
 .sys-notice__icon { flex: none; font-size: 1.5rem; color: var(--primary-color); }
-.sys-notice.dark .sys-notice__icon { color: color-mix(in srgb, var(--primary-color) 60%, #ffffff); }
 .sys-notice__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sys-notice__msg { font-weight: 700; }
 .sys-notice__btn { flex: none; padding: .5rem 1rem; border-radius: .75rem; border: 0; background: var(--primary-color); color: #fff; font-weight: 800; box-shadow: 0 2px 6px rgba(0, 0, 0, .18); }
 .sys-notice__btn:active { transform: scale(.95); }
 .sys-notice--err { border-color: #dc2626; background: #fef2f2; color: #7f1d1d; box-shadow: 0 12px 30px rgba(15, 23, 42, .22), 0 0 0 4px rgba(220, 38, 38, .22); }
 .sys-notice--err .sys-notice__icon { color: #dc2626; }
-.sys-notice--err.dark { background: color-mix(in srgb, #dc2626 26%, #0f172a); color: #fee2e2; }
-.sys-notice--err.dark .sys-notice__icon { color: #fca5a5; }
 @media (prefers-reduced-motion: reduce) { .sys-notice { transition: opacity .01s; } }
 
 /* ---- 載入中（iOS 風格轉圈） ---- */
@@ -183,16 +177,6 @@ i.fa-solid{font-style:normal}
   #sideList a:hover{background:var(--fill)}
   #sideList a.on{background:var(--fill);color:var(--tint);font-weight:800}
 }
-@media (min-width:900px) and (min-height:500px) and (prefers-color-scheme:dark){
-  #side{background:#172338;color:#F1F5FC;border-color:rgba(160,190,240,.18);--tint:#8AB4F8;--fill:rgba(138,180,248,.13)}
-  #side .item,#side .item .ic{color:#A5B2C8}
-  #side .item.on,#side .item:hover{color:var(--tint)}
-  #sideList a,#sideAcct .sub-link{color:#F1F5FC}
-  #sideAcct .logout{color:#FF8A80}
-  #sideList a.on{color:var(--tint)}
-  #sideList{border-color:rgba(160,190,240,.18)}
-}
-@media (prefers-color-scheme:dark){ body,#col{background:var(--bg)} #side{background:#162033} }
 @media (prefers-reduced-motion:reduce){.mb{transition:none!important}}
 
 /* 手機：今日與未來一行 2 天，卡片縮小 */

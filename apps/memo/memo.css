@@ -1,6 +1,5 @@
 /* 我的筆記：沿用 tools.css 的外框（左側欄／標題列／主題色），只補筆記專用樣式。支援深色模式與 iOS 安全區域。 */
 :root{--paper:#FFFBEA;--line:rgba(47,98,184,.2);--tape:rgba(255,205,80,.9);--ink:#3A3320;--warnbg:#FEF3C7;--warnfg:#78350F}
-@media (prefers-color-scheme:dark){:root{--paper:#1E2A40;--line:rgba(160,190,240,.2);--tape:rgba(255,205,80,.55);--ink:#F1F5FC;--warnbg:#3A2E10;--warnfg:#FDE68A}}
 input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 .hbtn{display:flex;align-items:center;gap:6px;height:44px;padding:0 18px;border-radius:999px;background:var(--tint);color:var(--on);font-size:17px;font-weight:800;box-shadow:0 3px 10px rgba(47,98,184,.28)}
 .hbtn:active{transform:scale(.95)}

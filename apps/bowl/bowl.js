@@ -318,12 +318,6 @@ const $ = (id) => document.getElementById(id);
 let AU = null, F = null, db = null, auth = null, unsubCfg = null;
 let famId = "", ready = false, cfgErrShown = false;
 
-// 深色模式：跟著系統（OurHome 的 dark 樣式掛在最外層 #page）
-const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-const applyDark = () => { const on = !!(mq && mq.matches); $("page").classList.toggle("dark", on); $("layer").classList.toggle("dark", on); };
-applyDark();
-if (mq) { if (mq.addEventListener) mq.addEventListener("change", applyDark); else if (mq.addListener) mq.addListener(applyDark); }
-
 const errText = (e) => (e && e.code === "permission-denied" ? "沒有權限，請確認 Firestore 規則已開放 families/{家庭ID} 底下的 bowl_members、bowl_days、bowl_settings。" : (e && e.message) || "操作失敗，請稍後再試");
 
 function showState(msg, action) {

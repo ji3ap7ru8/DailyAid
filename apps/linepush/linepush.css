@@ -61,15 +61,6 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--amber2);outline-off
   #sideList a.on{background:var(--fill);color:var(--tint);font-weight:800}
   .lp-grid2{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))!important}
 }
-@media (min-width:900px) and (min-height:500px) and (prefers-color-scheme:dark){
-  #side{background:#172338;color:#F1F5FC;border-color:rgba(160,190,240,.18);--tint:#8AB4F8;--fill:rgba(138,180,248,.13)}
-  #side .item,#side .item .ic{color:#A5B2C8}
-  #side .item.on,#side .item:hover{color:var(--tint)}
-  #sideList a,#sideAcct .sub-link{color:#F1F5FC}
-  #sideAcct .logout{color:#FF8A80}
-  #sideList a.on{color:var(--tint)}
-  #sideList{border-color:rgba(160,190,240,.18)}
-}
 
 .ios-spin{position:relative;display:block;width:36px;height:36px}
 .ios-spin i{position:absolute;left:16.5px;top:0;width:3px;height:9px;border-radius:1.5px;background:currentColor;transform-origin:1.5px 18px;opacity:.15;animation:iosfade 1s linear infinite}
