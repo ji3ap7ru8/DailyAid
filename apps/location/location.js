@@ -11,8 +11,8 @@ const LF_JS = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js";
 const LF_CSS = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css";
 const STALE = 300000; // 超過 5 分鐘沒更新視為「最後位置」
 const LAYERS = {
-  road: { label: "地圖", next: "衛星", url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", max: 19, attr: "&copy; OpenStreetMap" },
-  sat: { label: "衛星", next: "地圖", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", max: 18, attr: "Tiles &copy; Esri" },
+  road: { label: "一般地圖", next: "衛星圖", url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", max: 19, attr: "&copy; OpenStreetMap" },
+  sat: { label: "衛星圖", next: "一般地圖", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", max: 18, attr: "Tiles &copy; Esri" },
 };
 
 let F, A, auth, db, uid = "", fid = "", nick = "", photo = "", myRef = null;
@@ -34,6 +34,7 @@ const meters = (a, b) => Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos(a.
 const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? "剛剛" : m < 60 ? m + " 分鐘前" : m < 1440 ? Math.floor(m / 60) + " 小時前" : Math.floor(m / 1440) + " 天前"; };
 const dist = (m) => (m < 1000 ? Math.round(m) + " 公尺" : (m / 1000).toFixed(1) + " 公里");
 const untilKey = () => "dailyaid.location.until." + uid;
+const durationKey = () => "dailyaid.location.duration." + uid;
 const until = () => Number(load(untilKey())) || 0; // 0 = 一直分享
 const alive = (p) => (p && !(p.until && p.until < Date.now()) ? p : undefined); // 限時分享到期就不再顯示
 const posOf = (id) => (id === uid && me) || alive(locs[id]);
@@ -53,14 +54,14 @@ function useFake() {
 function startWatch() {
   if (fake) { useFake(); draw(); return; }
   if (watchId !== null) return;
-  if (!navigator.geolocation || !window.isSecureContext) { say("此瀏覽器無法定位，請以 https 網址開啟。"); return; }
-  $("hint").textContent = "定位中…";
+  if (!navigator.geolocation || !window.isSecureContext) { say("目前無法取得定位。請使用 HTTPS 網址，並允許 Safari 使用定位服務。"); return; }
+  $("hint").textContent = "正在取得你的位置…";
   $("hint").hidden = false;
   watchId = navigator.geolocation.watchPosition((p) => {
     const acc = Math.round(p.coords.accuracy);
     if (me && acc > 1000 && Date.now() - me.updatedAt < 60000) return; // 忽略瞬間的粗略定位，避免位置亂跳
-    me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: acc, updatedAt: Date.now() };
     const first = !me;
+    me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: acc, updatedAt: Date.now() };
     say("");
     upload();
     if (first && focus === uid) zoomNext = true;
@@ -69,7 +70,7 @@ function startWatch() {
     if (err.code === 1) {
       stopWatch();
       setShare(false);
-      say("定位權限未開啟。請到 iPhone「設定 → 隱私權與安全性 → 定位服務」開啟定位服務，並將「Safari 網站」設為「使用 App 期間」、開啟「精確位置」，再回來重試。");
+      say("尚未允許定位。請到 iPhone「設定 → 隱私權與安全性 → 定位服務 → Safari 網站」，選擇「使用 App 期間」，並開啟「精確位置」後再試一次。");
     } else say("暫時抓不到位置，會自動再試。");
     $("hint").hidden = true;
     draw();
@@ -97,6 +98,10 @@ async function setShare(on) {
   on ? holdAwake("location") : releaseAwake("location"); // 分享中保持螢幕不休眠，定位才不會中斷
   save(shareKey(), on ? "1" : null);
   if (!on) save(untilKey(), null);
+  else if (!until()) {
+    const preset = Number(load(durationKey())) || 0;
+    if (preset) save(untilKey(), String(Date.now() + preset * 60000));
+  }
   renderSheet();
   if (on) { save(offKey(), null); startWatch(); upload(true); }
   else await F.deleteDoc(myRef).catch((e) => say(errText(e)));
@@ -108,6 +113,7 @@ function checkExpiry() {
   if (until() && until() <= Date.now()) setShare(false);
 }
 function setDuration(min) {
+  save(durationKey(), String(min));
   save(untilKey(), min ? String(Date.now() + min * 60000) : null);
   upload(true);
   draw();
@@ -142,6 +148,8 @@ function setPicking(on, what = "me") {
   $("pick").hidden = !on;
   $("cross").hidden = !on;
   $("styleBtn").hidden = on;
+  $("fitBtn").hidden = on;
+  $("myMapBtn").hidden = on;
 }
 
 /* ---------------- 底部面板：我的設定／同一地點的成員 ---------------- */
@@ -154,6 +162,74 @@ function closeSheet() {
   sheetIds = null;
   $("sheet").hidden = true;
 }
+function renderControls() {
+  const active = locating();
+  const preset = Number(load(durationKey())) || 0;
+  const badge = $("myStatusBadge");
+  let title, helper, badgeText, state;
+  if (!active) {
+    title = "定位已關閉";
+    helper = "開啟定位後，才能把你的位置分享給家人。";
+    badgeText = "未定位";
+    state = "off";
+  } else if (sharing && me) {
+    title = "家人現在看得到你的位置";
+    helper = "分享期間請保持此頁開啟；iPhone Safari 切到背景時，位置更新可能暫停。";
+    badgeText = "分享中";
+    state = "sharing";
+  } else if (active && !me) {
+    title = "正在取得你的位置…";
+    helper = "請確認已允許 Safari 使用定位服務。";
+    badgeText = "定位中";
+    state = "waiting";
+  } else {
+    title = "只有你自己看得到位置";
+    helper = "想讓家人看到你，請按「分享我的位置」。";
+    badgeText = "未分享";
+    state = "ready";
+  }
+  $("myStatus").textContent = title;
+  $("myHelp").textContent = helper;
+  badge.textContent = badgeText;
+  badge.dataset.state = state;
+  $("locAction").textContent = active ? "暫停定位" : "開啟定位";
+  $("locAction").setAttribute("aria-pressed", active ? "true" : "false");
+  $("shareAction").textContent = sharing ? "停止分享位置" : "分享我的位置";
+  $("shareAction").disabled = !active;
+  $("shareAction").setAttribute("aria-pressed", sharing ? "true" : "false");
+  $("quickDuration").hidden = !sharing;
+  $("quickDuration").querySelectorAll("[data-min]").forEach((button) => {
+    button.setAttribute("aria-pressed", Number(button.dataset.min) === preset ? "true" : "false");
+  });
+  const remaining = until() - Date.now();
+  const durationText = until() ? "約 " + Math.max(1, Math.ceil(remaining / 60000)) + " 分鐘後停止分享" : "持續分享，直到你手動關閉";
+  $("quickDurNow").textContent = durationText;
+  $("meetHelp").textContent = meet ? "已設定集合地點，點擊下方按鈕即可查看或移動。" : "設定一個大家都找得到的碰面位置。";
+}
+
+function showAllMembers() {
+  if (!map) return;
+  focus = "";
+  const pts = members.map((m) => posOf(m.uid)).filter(Boolean).map((p) => [p.lat, p.lng]);
+  if (!pts.length) {
+    say("目前還沒有家人分享位置。請先開啟定位或邀請家人分享位置。");
+    return;
+  }
+  if (pts.length === 1) map.setView(pts[0], 16, { animate: true });
+  else map.fitBounds(L.latLngBounds(pts), { padding: [70, 70], maxZoom: 17, animate: true });
+  renderList();
+}
+
+function showMyLocation() {
+  if (!map || !me) {
+    say("目前還沒有取得你的定位，請先開啟定位。");
+    return;
+  }
+  focus = uid;
+  zoomNext = true;
+  draw(true);
+}
+
 function renderSheet() {
   if (!sheetIds) return;
   const one = sheetIds.length === 1 ? sheetIds[0] : "";
@@ -166,11 +242,6 @@ function renderSheet() {
   $("goBox").hidden = !target;
   $("group").hidden = !!one;
   if (mine) {
-    $("locSw").checked = locating();
-    $("shareSw").checked = sharing;
-    $("durBox").hidden = !sharing;
-    const left = until() - Date.now();
-    $("durNow").textContent = until() ? "約 " + Math.max(1, Math.ceil(left / 60000)) + " 分鐘後停止分享" : "持續分享，直到你關閉";
     $("modeNow").textContent = fake ? "目前使用：指定位置" : "目前使用：實際位置";
     $("realBtn").hidden = !fake;
     $("pickBtn").disabled = !map;
@@ -218,7 +289,13 @@ function setLayer(key) {
   try { localStorage.setItem("dailyaid.location.layer", layerKey); } catch (e) { /* 無痕模式 */ }
 }
 async function initMap() {
-  try { await loadLeaflet(); } catch (e) { say("地圖載入失敗，請檢查網路。成員清單仍可使用。"); return; }
+  try { await loadLeaflet(); } catch (e) {
+    say("地圖載入失敗，請檢查網路。你仍可使用下方家庭成員清單。");
+    $("hint").textContent = "地圖暫時無法載入，請使用下方家人清單。";
+    $("hint").hidden = false;
+    ["styleBtn", "fitBtn", "myMapBtn"].forEach((id) => { $(id).hidden = true; });
+    return;
+  }
   L = window.L;
   map = L.map("map", { zoomControl: false, worldCopyJump: true }).setView([23.7, 121], 7);
   L.control.zoom({ position: "topright" }).addTo(map);
@@ -349,8 +426,9 @@ function setMeet(pos) {
 /* ---------------- 成員清單 ---------------- */
 function renderList() {
   const mine = posOf(uid);
-  const n = members.filter((m) => posOf(m.uid)).length;
-  $("count").textContent = members.length + " 位成員，" + n + " 位有位置";
+  const n = members.filter((m) => m.uid === uid ? sharing && !!me : !!posOf(m.uid)).length;
+  $("count").textContent = "共 " + members.length + " 位家人・" + n + " 位有位置";
+  $("memberCount").textContent = n + " / " + members.length + " 位有位置";
   $("people").innerHTML = members.map((m) => {
     const id = m.uid, p = posOf(id);
     let info, extra = "";
@@ -358,13 +436,14 @@ function renderList() {
     else if (id === uid && fake && me) info = "指定位置";
     else {
       const old = Date.now() - p.updatedAt > STALE;
-      info = (old ? "最後位置 " : "") + ago(p.updatedAt) + "，誤差約 " + p.acc + " 公尺";
+      const accuracy = Number.isFinite(p.acc) ? "，誤差約 " + p.acc + " 公尺" : "";
+      info = (old ? "最後位置 " : "更新於 ") + ago(p.updatedAt) + accuracy;
       if (id !== uid && mine) info += '，<span class="dist">距離你 ' + dist(meters(mine, p)) + "</span>";
     }
     if (p) {
       info += batText(id);
       if (meet) info += "，距集合點 " + dist(meters(meet, p));
-      if (id !== uid) extra = '<button type="button" class="nav" data-nav="' + esc(id) + '">導航</button>';
+      if (id !== uid) extra = '<button type="button" class="nav" data-nav="' + esc(id) + '" aria-label="查看 ' + esc(m.name) + ' 的位置資訊">查看</button>';
     }
     if (id === uid) info += "，" + (sharing ? "分享中" : "未分享") + '，<span class="dist">點此設定</span>';
     return '<li class="' + (id === uid ? "me" : "") + '"><button type="button" class="go' + (focus === id ? " on" : "") + '" data-id="' + esc(id) + '"' + (p || id === uid ? "" : " disabled") + "><b>" + esc(m.name) + (id === uid ? "（你）" : "") + "</b><small>" + info + "</small></button>" + extra + "</li>";
@@ -380,6 +459,7 @@ function renderList() {
 function draw(fit) {
   syncMarks();
   syncFlag();
+  renderControls();
   renderList();
   renderSheet();
   center(fit);
@@ -487,8 +567,18 @@ async function boot() {
 }
 
 $("styleBtn").addEventListener("click", () => { if (map) setLayer(layerKey === "road" ? "sat" : "road"); });
-$("shareSw").addEventListener("change", (e) => setShare(e.target.checked));
-$("locSw").addEventListener("change", (e) => setLocate(e.target.checked));
+$("fitBtn").addEventListener("click", showAllMembers);
+$("myMapBtn").addEventListener("click", showMyLocation);
+$("locAction").addEventListener("click", () => setLocate(!locating()));
+$("shareAction").addEventListener("click", () => {
+  if (!locating()) { say("請先開啟定位，再分享你的位置。"); return; }
+  setShare(!sharing);
+});
+$("settingsBtn").addEventListener("click", () => openSheet([uid]));
+$("quickDuration").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-min]");
+  if (b && sharing) setDuration(Number(b.dataset.min));
+});
 $("pickBtn").addEventListener("click", () => { closeSheet(); setPicking(true); renderList(); });
 $("realBtn").addEventListener("click", () => { setFake(null); renderSheet(); });
 $("pickCancel").addEventListener("click", () => setPicking(false));
@@ -498,10 +588,6 @@ $("pickOk").addEventListener("click", () => {
   setPicking(false);
   if (what === "me") setFake({ lat: c.lat, lng: c.lng });
   else setMeet({ lat: c.lat, lng: c.lng });
-});
-$("durBox").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-min]");
-  if (b) setDuration(Number(b.dataset.min));
 });
 $("meetBtn").addEventListener("click", () => { setPicking(true, "meet"); renderList(); });
 $("meetShow").addEventListener("click", () => {

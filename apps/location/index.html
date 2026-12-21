@@ -38,19 +38,60 @@
   <div id="col">
   <header id="bar">
     <a class="back" href="../../" aria-label="回到應用程式"><svg class="ic"><use href="#i-chev-l"/></svg><span>返回</span></a>
-    <h1>家庭定位</h1>
+    <h1><img class="app-mark" src="../../assets/icon-location.webp" alt="" width="34" height="34">家庭定位</h1>
   </header>
   <main id="main">
     <div id="state" role="status"><div class="hud-load"><span class="ios-spin" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="hud-txt">載入中…</span></div></div>
     <section id="board" hidden>
-      <div id="mapBox"><div id="map"></div><button type="button" id="styleBtn" aria-label="切換地圖樣式">衛星</button><p id="hint" hidden></p><span id="cross" aria-hidden="true" hidden></span>
-        <div id="pick" hidden><p id="pickText"></p><button type="button" id="pickCancel">取消</button><button type="button" id="pickOk">設為我的位置</button></div></div>
-      <div id="panel">
-        <p id="msg" role="status" hidden></p>
-        <div class="meetRow"><button type="button" id="meetBtn" disabled>設定集合點</button><button type="button" id="meetShow" hidden>查看集合點</button></div>
-        <p id="count" aria-live="polite"></p>
-        <ul id="people" aria-label="家庭成員"></ul>
+      <div id="mapBox" aria-label="家庭成員位置地圖">
+        <div id="map"></div>
+        <div class="map-tools">
+          <button type="button" id="styleBtn" aria-label="切換地圖樣式">衛星圖</button>
+          <button type="button" id="fitBtn">顯示全家</button>
+          <button type="button" id="myMapBtn">回到我的位置</button>
+        </div>
+        <p id="hint" role="status" hidden></p>
+        <span id="cross" aria-hidden="true" hidden></span>
+        <div id="pick" hidden><p id="pickText"></p><button type="button" id="pickCancel">取消</button><button type="button" id="pickOk">設為我的位置</button></div>
       </div>
+      <aside id="panel" aria-label="家庭定位控制與成員清單">
+        <div class="panel-title">
+          <img src="../../assets/icon-location.webp" alt="" width="48" height="48">
+          <div><p class="eyebrow">DailyAid 家庭功能</p><h2>家人的位置</h2><p id="count" aria-live="polite">正在載入家人資料…</p></div>
+        </div>
+        <p id="msg" role="status" hidden></p>
+
+        <section id="myCard" class="surface" aria-labelledby="myCardTitle">
+          <div class="section-heading"><div><p class="eyebrow">先確認自己的狀態</p><h3 id="myCardTitle">我的位置</h3></div><span id="myStatusBadge" class="status-badge">準備中</span></div>
+          <p id="myStatus" class="status-title">正在準備定位…</p>
+          <p id="myHelp" class="helper">開啟定位後，再分享位置給家人。</p>
+          <div class="my-actions">
+            <button type="button" id="locAction" class="action secondary">開啟定位</button>
+            <button type="button" id="shareAction" class="action primary" disabled>分享我的位置</button>
+          </div>
+          <div id="quickDuration" hidden>
+            <p class="duration-title">分享時間</p>
+            <div class="seg quick-seg" role="group" aria-label="選擇位置分享時間">
+              <button type="button" data-min="15">15 分鐘</button>
+              <button type="button" data-min="60">1 小時</button>
+              <button type="button" data-min="0">持續分享</button>
+            </div>
+            <p id="quickDurNow" class="helper"></p>
+          </div>
+          <button type="button" id="settingsBtn" class="text-action">進階位置設定</button>
+        </section>
+
+        <section id="meetCard" class="surface" aria-labelledby="meetTitle">
+          <div class="section-heading"><div><p class="eyebrow">家人碰面時使用</p><h3 id="meetTitle">集合地點</h3></div><span class="meet-icon" aria-hidden="true">⚑</span></div>
+          <p id="meetHelp" class="helper">設定一個大家都找得到的碰面位置。</p>
+          <div class="meetRow"><button type="button" id="meetBtn" disabled>設定集合點</button><button type="button" id="meetShow" hidden>查看集合點</button></div>
+        </section>
+
+        <section id="membersCard" aria-labelledby="membersTitle">
+          <div class="section-heading members-heading"><div><p class="eyebrow">位置狀態一目了然</p><h3 id="membersTitle">家庭成員</h3></div><span id="memberCount" class="member-count"></span></div>
+          <ul id="people" aria-label="家庭成員"></ul>
+        </section>
+      </aside>
     </section>
   </main>
   </div>
@@ -60,13 +101,8 @@
   <div class="card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <header><h2 id="sheetTitle"></h2><button type="button" id="sheetClose">完成</button></header>
     <div id="mySet">
-      <label class="share"><span>定位<small>關閉後，下次進入也不會自動定位</small></span><input type="checkbox" id="locSw" role="switch" switch></label>
-      <label class="share"><span>分享我的位置給家人<small>請保持此頁面開啟，螢幕會維持亮著</small></span><input type="checkbox" id="shareSw" role="switch" switch></label>
-      <div id="durBox" hidden>
-        <div class="seg" role="group" aria-label="分享時間"><button type="button" data-min="15">15 分鐘</button><button type="button" data-min="60">1 小時</button><button type="button" data-min="0">不限時</button></div>
-        <p id="durNow"></p>
-      </div>
-      <h3>位置設定</h3>
+      <p class="helper">定位與分享請使用主畫面的兩個大按鈕。這裡提供手動指定位置等進階功能。</p>
+      <h3>指定我的位置</h3>
       <p id="modeNow"></p>
       <button type="button" id="pickBtn">在地圖上指定位置</button>
       <button type="button" id="realBtn">改回實際位置</button>
