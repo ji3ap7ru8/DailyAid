@@ -85,7 +85,7 @@ function stopWatch() {
 }
 // 節流：移動超過 5 公尺且間隔 3 秒，或滿 30 秒才寫入
 function upload(force) {
-  if (!sharing || !me || document.hidden) return;
+  if (!sharing || !me) return;
   const dt = sent ? Date.now() - sent.at : Infinity;
   if (!force && dt < 30000 && !(dt >= 3000 && meters(sent, me) > 5)) return;
   sent = { lat: me.lat, lng: me.lng, acc: me.acc, at: Date.now() };
@@ -166,6 +166,7 @@ function renderControls() {
   const n = members.filter((m) => (m.uid === uid ? sharing && !!me : !!posOf(m.uid))).length;
   $("shareAction").textContent = sharing ? "停止分享" : "分享位置";
   $("shareAction").classList.toggle("on", sharing);
+  $("live").hidden = !sharing;
   $("shareAction").setAttribute("aria-pressed", sharing ? "true" : "false");
   $("memberCount").textContent = n ? String(n) : "";
   $("durSeg").querySelectorAll("[data-min]").forEach((b) => b.setAttribute("aria-pressed", Number(b.dataset.min) === preset ? "true" : "false"));
@@ -495,11 +496,14 @@ async function boot() {
   }
   draw();
   setInterval(() => {
-    if (document.hidden) return;
     checkExpiry();
     if (fake && me) me.updatedAt = Date.now();
+    // 巡檢：分享中卻超過 90 秒沒有新位置、或定位已中斷，就自動重新定位
+    if (!fake && locating() && (sharing || me)) {
+      if (watchId === null || (me && Date.now() - me.updatedAt > 90000 && !document.hidden)) { stopWatch(); startWatch(); }
+    }
     upload();
-    draw();
+    if (!document.hidden) draw();
   }, 30000);
 }
 
@@ -549,17 +553,20 @@ $("people").addEventListener("click", (e) => {
   closeSheet();
   draw(true);
 });
-// iOS 會在背景暫停定位：離開時停止，回到前景重新開始並立即回報位置
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden) { if (watchId !== null) { stopWatch(); document.body.dataset.resume = "1"; } }
-  else {
-    checkExpiry();
-    if (map) map.invalidateSize();
-    if (document.body.dataset.resume) { delete document.body.dataset.resume; sent = null; startWatch(); }
-    else if (fake && me) { me.updatedAt = Date.now(); upload(true); }
-    draw();
-  }
-});
+// 回到前景：iOS 可能已悄悄停掉定位，一律重新啟動並立即回報位置（分享中的狀態會一直保留，直到你按「停止分享」）
+const resume = () => {
+  if (document.hidden || !uid) return;
+  checkExpiry();
+  if (map) map.invalidateSize();
+  if (sharing) holdAwake("location");
+  sent = null;
+  if (fake && me) me.updatedAt = Date.now();
+  if (!fake && locating() && (sharing || me)) { stopWatch(); startWatch(); }
+  upload(true);
+  draw();
+};
+document.addEventListener("visibilitychange", resume);
+window.addEventListener("focus", resume);
 window.addEventListener("pagehide", () => { stopWatch(); unsubs.forEach((u) => u()); });
 window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });
 

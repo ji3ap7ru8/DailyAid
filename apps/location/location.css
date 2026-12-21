@@ -33,7 +33,9 @@ button,a{touch-action:manipulation}
 /* 提示 */
 #msg{position:absolute;top:12px;left:12px;right:72px;z-index:500;margin:0;padding:11px 14px;border-radius:14px;background:#fff;color:#8f241d;font-size:15px;font-weight:700;line-height:1.45;box-shadow:0 3px 12px #17263f26}
 #hint{position:absolute;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));z-index:500;max-width:calc(100% - 32px);margin:0;padding:9px 16px;border-radius:999px;background:#fff;color:#24364f;font-size:15px;font-weight:700;white-space:nowrap;box-shadow:0 3px 12px #17263f22;pointer-events:none;-webkit-transform:translateX(-50%);transform:translateX(-50%)}
-#msg[hidden],#hint[hidden]{display:none}
+#live{position:absolute;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));z-index:400;margin:0;padding:7px 14px;border-radius:999px;background:#e7f6ed;color:#18794e;font-size:14px;font-weight:800;white-space:nowrap;box-shadow:0 2px 8px #17263f1f;pointer-events:none;-webkit-transform:translateX(-50%);transform:translateX(-50%)}
+#msg[hidden],#hint[hidden],#live[hidden]{display:none}
+body.picking #live{display:none}
 
 /* 底部三按鈕 */
 #dock{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));z-index:500;display:flex;gap:8px;width:calc(100% - 24px);max-width:440px;padding:8px;border-radius:24px;background:#ffffffe6;-webkit-backdrop-filter:saturate(180%) blur(14px);backdrop-filter:saturate(180%) blur(14px);box-shadow:0 4px 18px #17263f33;-webkit-transform:translateX(-50%);transform:translateX(-50%)}
