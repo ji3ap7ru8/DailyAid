@@ -44,9 +44,10 @@
     <div id="state" role="status"><div class="hud-load"><span class="ios-spin" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="hud-txt">載入中…</span></div></div>
     <section id="board" hidden>
       <div id="mapBox"><div id="map"></div><button type="button" id="styleBtn" aria-label="切換地圖樣式">衛星</button><p id="hint" hidden></p><span id="cross" aria-hidden="true" hidden></span>
-        <div id="pick" hidden><p>拖動地圖，讓圖釘停在想要的位置</p><button type="button" id="pickCancel">取消</button><button type="button" id="pickOk">設為我的位置</button></div></div>
+        <div id="pick" hidden><p id="pickText"></p><button type="button" id="pickCancel">取消</button><button type="button" id="pickOk">設為我的位置</button></div></div>
       <div id="panel">
         <p id="msg" role="status" hidden></p>
+        <div class="meetRow"><button type="button" id="meetBtn" disabled>設定集合點</button><button type="button" id="meetShow" hidden>查看集合點</button></div>
         <p id="count" aria-live="polite"></p>
         <ul id="people" aria-label="家庭成員"></ul>
       </div>
@@ -61,10 +62,20 @@
     <div id="mySet">
       <label class="share"><span>定位<small>關閉後，下次進入也不會自動定位</small></span><input type="checkbox" id="locSw" role="switch" switch></label>
       <label class="share"><span>分享我的位置給家人<small>請保持此頁面開啟，螢幕會維持亮著</small></span><input type="checkbox" id="shareSw" role="switch" switch></label>
+      <div id="durBox" hidden>
+        <div class="seg" role="group" aria-label="分享時間"><button type="button" data-min="15">15 分鐘</button><button type="button" data-min="60">1 小時</button><button type="button" data-min="0">不限時</button></div>
+        <p id="durNow"></p>
+      </div>
       <h3>位置設定</h3>
       <p id="modeNow"></p>
       <button type="button" id="pickBtn">在地圖上指定位置</button>
       <button type="button" id="realBtn">改回實際位置</button>
+    </div>
+    <div id="goBox" hidden>
+      <p id="goInfo"></p>
+      <a id="appleGo" target="_blank" rel="noopener">用 Apple 地圖導航</a>
+      <a id="googleGo" target="_blank" rel="noopener">用 Google 地圖導航</a>
+      <button type="button" id="meetDel">移除集合點</button>
     </div>
     <ul id="group"></ul>
   </div>
