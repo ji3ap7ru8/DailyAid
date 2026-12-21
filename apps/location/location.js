@@ -18,7 +18,7 @@ let L = null, map = null, tiles = null, tileErr = 0, didFit = false;
 let members = [], locs = {};
 const marks = {}, rings = {}, unsubs = [];
 let meet = null, meetRef = null, flag = null, battery = null, pickFor = "me";
-let fake = null, picking = false, sheetIds = null, sheetView = "", sayTimer = 0; // fake：手動指定的位置；sheetView：list／menu／ids
+let found = [], fake = null, picking = false, sheetIds = null, sheetView = "", sayTimer = 0; // fake：手動指定的位置；sheetView：list／menu／ids
 const NEAR = 46; // 畫面上距離小於此像素的成員合併成一個標記
 const shareKey = () => "dailyaid.location.share." + uid;
 const offKey = () => "dailyaid.location.off." + uid;
@@ -139,11 +139,37 @@ function setFake(pos) {
 function setPicking(on, what = "me") {
   picking = on;
   pickFor = what;
-  $("pickText").textContent = what === "me" ? "拖動地圖，選擇你的位置" : "拖動地圖，選擇集合點";
+  $("pickText").textContent = what === "me" ? "搜尋或拖動地圖，選擇你的位置" : "搜尋或拖動地圖，選擇集合點";
+  $("pickTop").hidden = !on;
+  if (!on) { $("pickRes").hidden = true; $("pickRes").innerHTML = ""; $("pickQ").value = ""; $("pickQ").blur(); found = []; }
   focus = "";
   $("pick").hidden = !on;
   $("cross").hidden = !on;
   document.body.classList.toggle("picking", on);
+}
+
+/* ---------------- 搜尋地點（OpenStreetMap Nominatim，免金鑰；需按搜尋，不即時查詢） ---------------- */
+async function searchPlace(q) {
+  q = q.trim();
+  if (!q) return;
+  const box = $("pickRes");
+  box.hidden = false;
+  box.innerHTML = '<li class="tip">搜尋中…</li>';
+  $("pickQ").blur();
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=zh-TW&q=" + encodeURIComponent(q));
+    if (!r.ok) throw new Error("http");
+    found = (await r.json()).filter((d) => Number.isFinite(Number(d.lat)) && Number.isFinite(Number(d.lon)));
+  } catch (e) {
+    found = [];
+    box.innerHTML = '<li class="tip">搜尋失敗，請檢查網路</li>';
+    return;
+  }
+  if (!found.length) { box.innerHTML = '<li class="tip">找不到這個地點</li>'; return; }
+  box.innerHTML = found.map((d, i) => {
+    const full = d.display_name || "", name = d.name || full.split(",")[0];
+    return '<li><button type="button" data-i="' + i + '"><b>' + esc(name) + "</b><small>" + esc(full) + "</small></button></li>";
+  }).join("");
 }
 
 /* ---------------- 底部彈窗：家人清單／設定／單一成員 ---------------- */
@@ -519,6 +545,15 @@ $("durSeg").addEventListener("click", (e) => {
 $("pickBtn").addEventListener("click", () => { closeSheet(); setPicking(true); });
 $("realBtn").addEventListener("click", () => { setFake(null); closeSheet(); });
 $("pickCancel").addEventListener("click", () => setPicking(false));
+$("pickSearch").addEventListener("submit", (e) => { e.preventDefault(); searchPlace($("pickQ").value); });
+$("pickRes").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-i]");
+  const d = b && found[Number(b.dataset.i)];
+  if (!d || !map) return;
+  focus = "";
+  map.setView([Number(d.lat), Number(d.lon)], 17, { animate: true });
+  $("pickRes").hidden = true; // 圖釘已移到該地點，再微調後按「確定」
+});
 $("pickOk").addEventListener("click", () => {
   const c = map.getCenter().wrap();
   const what = pickFor;
