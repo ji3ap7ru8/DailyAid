@@ -43,10 +43,9 @@
   <main id="main">
     <div id="state" role="status"><div class="hud-load"><span class="ios-spin" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="hud-txt">載入中…</span></div></div>
     <section id="board" hidden>
-      <div id="mapBox"><div id="map"></div><button type="button" id="styleBtn" aria-label="切換地圖樣式">衛星</button><p id="hint">按「我的位置」後，iPhone 會詢問是否允許使用定位。</p></div>
+      <div id="mapBox"><div id="map"></div><button type="button" id="styleBtn" aria-label="切換地圖樣式">衛星</button><p id="hint" hidden></p><span id="cross" aria-hidden="true" hidden></span>
+        <div id="pick" hidden><p>拖動地圖，讓圖釘停在想要的位置</p><button type="button" id="pickCancel">取消</button><button type="button" id="pickOk">設為我的位置</button></div></div>
       <div id="panel">
-        <div class="acts2"><button type="button" id="meBtn">我的位置</button><button type="button" id="allBtn">看全家</button></div>
-        <label class="share"><span>分享我的位置給家人<small>請保持此頁面開啟，螢幕會維持亮著</small></span><input type="checkbox" id="shareSw" role="switch" switch></label>
         <p id="msg" role="status" hidden></p>
         <p id="count" aria-live="polite"></p>
         <ul id="people" aria-label="家庭成員"></ul>
@@ -56,6 +55,20 @@
   </div>
 </div>
 <div id="layer"></div>
+<div id="sheet" hidden>
+  <div class="card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <header><h2 id="sheetTitle"></h2><button type="button" id="sheetClose">完成</button></header>
+    <div id="mySet">
+      <label class="share"><span>定位<small>關閉後，下次進入也不會自動定位</small></span><input type="checkbox" id="locSw" role="switch" switch></label>
+      <label class="share"><span>分享我的位置給家人<small>請保持此頁面開啟，螢幕會維持亮著</small></span><input type="checkbox" id="shareSw" role="switch" switch></label>
+      <h3>位置設定</h3>
+      <p id="modeNow"></p>
+      <button type="button" id="pickBtn">在地圖上指定位置</button>
+      <button type="button" id="realBtn">改回實際位置</button>
+    </div>
+    <ul id="group"></ul>
+  </div>
+</div>
 
 <svg hidden xmlns="http://www.w3.org/2000/svg">
   <symbol id="i-grid" viewBox="0 0 24 24"><path stroke="none" fill="currentColor" d="M4 3h5a1 1 0 011 1v5a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1zm11 0h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1V4a1 1 0 011-1zM4 14h5a1 1 0 011 1v5a1 1 0 01-1 1H4a1 1 0 01-1-1v-5a1 1 0 011-1zm11 0h5a1 1 0 011 1v5a1 1 0 01-1 1h-5a1 1 0 01-1-1v-5a1 1 0 011-1z"/></symbol>
