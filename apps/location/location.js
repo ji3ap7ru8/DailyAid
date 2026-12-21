@@ -1,21 +1,32 @@
 import { firebaseConfig } from "../../assets/firebase-config.js";
 import { visibleApps, setBrand, paintAvatar } from "../../assets/apps.js";
-import { mapsKey } from "./config.js";
 import { holdAwake, releaseAwake } from "../../assets/tools/wakelock.js";
 
 // 家庭定位：families/{家庭ID}/locations/{uid} = { name, lat, lng, acc, updatedAt }，只有開啟分享的人才有資料
+// 地圖：Leaflet + OpenStreetMap（免金鑰），成員即時位置直接標記在網頁地圖上，不需開啟 Google 地圖。
 const $ = (id) => document.getElementById(id);
 const esc = (s = "") => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-let F, A, auth, db, uid = "", fid = "", nick = "", photo = "", Pin = null, myRef = null;
-let me = null, watchId = null, sharing = false, sent = null, focus = "", map = null, shown = "";
+const LF_JS = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js";
+const LF_CSS = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css";
+const STALE = 300000; // 超過 5 分鐘沒更新視為「最後位置」
+const LAYERS = {
+  road: { label: "地圖", next: "衛星", url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png", max: 19, attr: "&copy; OpenStreetMap" },
+  sat: { label: "衛星", next: "地圖", url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", max: 18, attr: "Tiles &copy; Esri" },
+};
+
+let F, A, auth, db, uid = "", fid = "", nick = "", photo = "", myRef = null;
+let me = null, watchId = null, sharing = false, sent = null, focus = "", zoomNext = false;
+let L = null, map = null, tiles = null, layerKey = "road", tileErr = 0, didFit = false;
 let members = [], locs = {};
 const marks = {}, unsubs = [];
-const shareKey = () => `dailyaid.location.share.${uid}`;
+const shareKey = () => "dailyaid.location.share." + uid;
 const say = (t) => { $("msg").textContent = t; $("msg").hidden = !t; };
 const meters = (a, b) => Math.hypot(a.lat - b.lat, (a.lng - b.lng) * Math.cos(a.lat * Math.PI / 180)) * 111320;
-const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? "剛剛" : m < 60 ? `${m} 分鐘前` : m < 1440 ? `${Math.floor(m / 60)} 小時前` : `${Math.floor(m / 1440)} 天前`; };
+const ago = (t) => { const m = Math.floor((Date.now() - t) / 60000); return m < 1 ? "剛剛" : m < 60 ? m + " 分鐘前" : m < 1440 ? Math.floor(m / 60) + " 小時前" : Math.floor(m / 1440) + " 天前"; };
+const dist = (m) => (m < 1000 ? Math.round(m) + " 公尺" : (m / 1000).toFixed(1) + " 公里");
 const posOf = (id) => (id === uid && me) || locs[id];
+const errText = (e) => (e && e.code === "permission-denied" ? "沒有權限，請確認 Firestore 規則已開放 families/{家庭ID}/locations。" : "同步失敗，請檢查網路。");
 
 /* ---------------- 定位（iOS：需 HTTPS、由使用者點按後才詢問權限、只能在前景取得） ---------------- */
 function startWatch() {
@@ -24,7 +35,9 @@ function startWatch() {
   $("hint").textContent = "定位中…";
   $("hint").hidden = false;
   watchId = navigator.geolocation.watchPosition((p) => {
-    me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy), updatedAt: Date.now() };
+    const acc = Math.round(p.coords.accuracy);
+    if (me && acc > 1000 && Date.now() - me.updatedAt < 60000) return; // 忽略瞬間的粗略定位，避免位置亂跳
+    me = { lat: p.coords.latitude, lng: p.coords.longitude, acc: acc, updatedAt: Date.now() };
     say("");
     upload();
     draw();
@@ -38,7 +51,7 @@ function startWatch() {
   }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
 }
 function stopWatch() {
-  if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+  if (watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(watchId);
   watchId = null;
 }
 // 節流：移動超過 5 公尺且間隔 3 秒，或滿 30 秒才寫入
@@ -46,7 +59,7 @@ function upload(force) {
   if (!sharing || !me || document.hidden) return;
   const dt = sent ? Date.now() - sent.at : Infinity;
   if (!force && dt < 30000 && !(dt >= 3000 && meters(sent, me) > 5)) return;
-  sent = { ...me, at: Date.now() };
+  sent = { lat: me.lat, lng: me.lng, acc: me.acc, at: Date.now() };
   F.setDoc(myRef, { name: nick, lat: me.lat, lng: me.lng, acc: me.acc, updatedAt: Date.now() })
     .catch((e) => say(errText(e)));
 }
@@ -58,82 +71,128 @@ async function setShare(on) {
   try { on ? localStorage.setItem(shareKey(), "1") : localStorage.removeItem(shareKey()); } catch (e) { /* 無痕模式 */ }
   if (on) { startWatch(); upload(true); }
   else await F.deleteDoc(myRef).catch((e) => say(errText(e)));
+  draw();
 }
-const errText = (e) => (e && e.code === "permission-denied" ? "沒有權限，請確認 Firestore 規則已開放 families/{家庭ID}/locations。" : "同步失敗，請檢查網路。");
 
-/* ---------------- 地圖 ---------------- */
-function loadMap() {
-  if (!mapsKey) return;
-  window.gm_authFailure = () => { map = null; $("map").hidden = true; shown = ""; say("Google 地圖金鑰無效，已改用簡易地圖。"); draw(); };
-  window.daMapReady = () => {
-    // 大頭貼標記：自訂圖層，圖片失敗時顯示名稱第一個字
-    Pin = class extends google.maps.OverlayView {
-      constructor() {
-        super();
-        this.el = document.createElement("div");
-        this.el.className = "pin-av";
-        this.av = document.createElement("span");
-        this.tag = document.createElement("b");
-        this.el.append(this.av, this.tag);
-      }
-      update(p, name, url, old) {
-        this.pos = new google.maps.LatLng(p.lat, p.lng);
-        this.el.classList.toggle("old", old);
-        if (this.key !== `${name}|${url}`) { this.key = `${name}|${url}`; paintAvatar(this.av, 44, name, url); this.tag.textContent = name; }
-        this.draw();
-      }
-      onAdd() { this.getPanes().overlayMouseTarget.append(this.el); }
-      draw() {
-        const pr = this.getProjection();
-        if (!pr || !this.pos) return;
-        const q = pr.fromLatLngToDivPixel(this.pos);
-        this.el.style.left = `${q.x}px`;
-        this.el.style.top = `${q.y}px`;
-      }
-      onRemove() { this.el.remove(); }
-    };
-    map = new google.maps.Map($("map"), { center: { lat: 23.7, lng: 121 }, zoom: 7, disableDefaultUI: true, zoomControl: true, gestureHandling: "greedy" });
-    draw(true);
-  };
-  const s = document.createElement("script");
-  s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(mapsKey)}&language=zh-TW&region=TW&loading=async&callback=daMapReady`;
-  s.onerror = () => say("Google 地圖載入失敗。");
-  document.head.append(s);
+/* ---------------- 地圖（Leaflet） ---------------- */
+function loadLeaflet() {
+  return new Promise((res, rej) => {
+    if (window.L) { res(); return; }
+    const c = document.createElement("link");
+    c.rel = "stylesheet";
+    c.href = LF_CSS;
+    document.head.append(c);
+    const s = document.createElement("script");
+    s.src = LF_JS;
+    s.onload = res;
+    s.onerror = rej;
+    document.head.append(s);
+  });
+}
+function setLayer(key) {
+  const d = LAYERS[key] || LAYERS.road;
+  layerKey = LAYERS[key] ? key : "road";
+  tileErr = 0;
+  if (tiles) map.removeLayer(tiles);
+  tiles = L.tileLayer(d.url, { maxZoom: d.max, attribution: d.attr, crossOrigin: false });
+  tiles.on("tileerror", () => { tileErr++; if (tileErr === 8) say("地圖圖磚載入不順，請檢查網路。"); });
+  tiles.on("tileload", () => { if (tileErr) { tileErr = 0; if ($("msg").textContent.indexOf("圖磚") >= 0) say(""); } });
+  tiles.addTo(map);
+  $("styleBtn").textContent = d.next;
+  try { localStorage.setItem("dailyaid.location.layer", layerKey); } catch (e) { /* 無痕模式 */ }
+}
+async function initMap() {
+  try { await loadLeaflet(); } catch (e) { say("地圖載入失敗，請檢查網路。成員清單仍可使用。"); return; }
+  L = window.L;
+  map = L.map("map", { zoomControl: false, worldCopyJump: true }).setView([23.7, 121], 7);
+  L.control.zoom({ position: "topright" }).addTo(map);
+  let k = "road";
+  try { k = localStorage.getItem("dailyaid.location.layer") || "road"; } catch (e) { /* 無痕模式 */ }
+  setLayer(k);
+  map.on("dragstart", () => { focus = ""; renderList(); }); // 使用者自己拖動地圖後，就不再自動跟隨
+  const fix = () => { if (map) map.invalidateSize(); };
+  window.addEventListener("resize", fix);
+  window.addEventListener("orientationchange", () => setTimeout(fix, 300));
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(fix).observe($("mapBox"));
+  setTimeout(fix, 200);
+  draw(true);
+}
+function makeMark(id) {
+  const el = document.createElement("div");
+  el.className = "pin-av" + (id === uid ? " me" : "");
+  const av = document.createElement("span");
+  const dot = document.createElement("i");
+  dot.className = "dot";
+  const tag = document.createElement("b");
+  el.append(av, tag);
+  av.append(dot);
+  const mk = L.marker([0, 0], { icon: L.divIcon({ className: "pin-wrap", html: el, iconSize: [0, 0] }), zIndexOffset: id === uid ? 1000 : 0, keyboard: false }).addTo(map);
+  mk.on("click", () => { focus = id; draw(true); });
+  const ring = L.circle([0, 0], { radius: 1, weight: 1, color: "#2f62b8", fillColor: "#2f62b8", fillOpacity: 0.1, interactive: false }).addTo(map);
+  return { mk: mk, ring: ring, el: el, av: av, tag: tag, key: "" };
+}
+function syncMarks() {
+  if (!map) return;
+  const live = {};
+  members.forEach((m) => {
+    const p = posOf(m.uid);
+    if (!p) return;
+    live[m.uid] = true;
+    const k = marks[m.uid] || (marks[m.uid] = makeMark(m.uid));
+    const old = Date.now() - p.updatedAt > STALE;
+    k.mk.setLatLng([p.lat, p.lng]);
+    k.ring.setLatLng([p.lat, p.lng]);
+    k.ring.setRadius(Math.max(p.acc || 0, 1));
+    k.ring.setStyle({ opacity: p.acc && p.acc < 2000 ? 0.5 : 0, fillOpacity: p.acc && p.acc < 2000 ? 0.1 : 0 });
+    k.el.classList.toggle("old", old);
+    const key = m.name + "|" + m.photo;
+    if (k.key !== key) {
+      k.key = key;
+      const dot = k.av.querySelector(".dot");
+      paintAvatar(k.av, 44, m.name, m.photo);
+      k.av.style.position = "relative";
+      if (dot) k.av.append(dot);
+      else { const d = document.createElement("i"); d.className = "dot"; k.av.append(d); }
+      k.tag.textContent = m.name + (m.uid === uid ? "（你）" : "");
+    }
+  });
+  Object.keys(marks).forEach((id) => {
+    if (live[id]) return;
+    map.removeLayer(marks[id].mk);
+    map.removeLayer(marks[id].ring);
+    delete marks[id];
+  });
 }
 function center(fit) {
-  const list = members.map((m) => posOf(m.uid)).filter(Boolean);
-  if (map) {
-    if (focus && posOf(focus)) { const f = posOf(focus); map.panTo({ lat: f.lat, lng: f.lng }); if (fit || map.getZoom() < 10) map.setZoom(16); }
-    else if (fit && list.length) {
-      const b = new google.maps.LatLngBounds();
-      list.forEach((p) => b.extend({ lat: p.lat, lng: p.lng }));
-      map.fitBounds(b, 60);
-      if (list.length === 1) map.setZoom(16);
-    }
+  if (!map) return;
+  const f = focus && posOf(focus);
+  if (f) {
+    if (fit || zoomNext) { map.setView([f.lat, f.lng], Math.max(map.getZoom(), 16), { animate: true }); zoomNext = false; }
+    else map.panTo([f.lat, f.lng]);
     return;
   }
-  // 免金鑰嵌入地圖：位置明顯改變才重新載入，避免閃爍
-  const p = posOf(focus) || posOf(uid) || list[0];
-  if (!p) return;
-  if (!shown || meters(shown, p) > 30) {
-    shown = p;
-    $("embed").src = `https://maps.google.com/maps?q=${p.lat},${p.lng}&z=16&hl=zh-TW&output=embed`;
-    $("embed").hidden = false;
-  }
+  if (!fit) return;
+  const pts = members.map((m) => posOf(m.uid)).filter(Boolean).map((p) => [p.lat, p.lng]);
+  if (!pts.length) return;
+  if (pts.length === 1) map.setView(pts[0], 16);
+  else map.fitBounds(L.latLngBounds(pts), { padding: [70, 70], maxZoom: 17 });
 }
-function draw(fit) {
-  members.forEach(({ uid: id, name, photo: url }) => {
-    const p = posOf(id);
-    if (map && p) {
-      if (!marks[id]) { marks[id] = new Pin(); marks[id].setMap(map); }
-      marks[id].update(p, name, url, Date.now() - p.updatedAt > 300000);
-    } else if (marks[id]) { marks[id].setMap(null); delete marks[id]; }
-  });
-  Object.keys(marks).forEach((id) => { if (!members.some((m) => m.uid === id)) { marks[id].setMap(null); delete marks[id]; } });
-  $("people").innerHTML = members.map(({ uid: id, name }) => {
-    const p = posOf(id);
-    const info = !p ? (id === uid ? "尚未定位" : "未分享位置") : `${Date.now() - p.updatedAt > 300000 ? "最後位置 " : ""}${ago(p.updatedAt)}，誤差約 ${p.acc} 公尺`;
-    return `<li><button type="button" class="go" data-id="${esc(id)}"${p ? "" : " disabled"}><b>${esc(name)}${id === uid ? "（你）" : ""}</b><small>${info}</small></button>${p ? `<a href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}" target="_blank" rel="noopener">Google 地圖</a>` : ""}</li>`;
+
+/* ---------------- 成員清單 ---------------- */
+function renderList() {
+  const mine = posOf(uid);
+  const n = members.filter((m) => posOf(m.uid)).length;
+  $("count").textContent = members.length + " 位成員，" + n + " 位有位置";
+  $("people").innerHTML = members.map((m) => {
+    const id = m.uid, p = posOf(id);
+    let info;
+    if (!p) info = id === uid ? "尚未定位" : "未分享位置";
+    else {
+      const old = Date.now() - p.updatedAt > STALE;
+      info = (old ? "最後位置 " : "") + ago(p.updatedAt) + "，誤差約 " + p.acc + " 公尺";
+      if (id !== uid && mine) info += '，<span class="dist">距離你 ' + dist(meters(mine, p)) + "</span>";
+    }
+    return '<li class="' + (id === uid ? "me" : "") + '"><button type="button" class="go' + (focus === id ? " on" : "") + '" data-id="' + esc(id) + '"' + (p ? "" : " disabled") + "><b>" + esc(m.name) + (id === uid ? "（你）" : "") + "</b><small>" + info + "</small></button></li>";
   }).join("");
   $("people").querySelectorAll("li").forEach((li, i) => {
     const av = document.createElement("span");
@@ -142,6 +201,10 @@ function draw(fit) {
     li.prepend(av);
   });
   if (members.some((m) => posOf(m.uid))) $("hint").hidden = true;
+}
+function draw(fit) {
+  syncMarks();
+  renderList();
   center(fit);
 }
 
@@ -149,7 +212,7 @@ function draw(fit) {
 const root = new URL("../../", location.href);
 $("sideList").innerHTML = visibleApps((a) => new URL(a.url, root).pathname === location.pathname).map(({ name, icon, url }) => {
   const href = new URL(url, root), here = href.pathname === location.pathname;
-  return `<li><a href="${esc(href.href)}"${here ? ' aria-current="page" class="on"' : ""}><img src="${esc(new URL(icon, root).href)}" alt="" width="28" height="28">${esc(name)}</a></li>`;
+  return '<li><a href="' + esc(href.href) + '"' + (here ? ' aria-current="page" class="on"' : "") + '><img src="' + esc(new URL(icon, root).href) + '" alt="" width="28" height="28">' + esc(name) + "</a></li>";
 }).join("");
 // 左側欄「應用程式」與「帳號」：點哪個就展開哪個；把展開中的收合時，另一個自動展開
 const SECS = [["secApps", "sideList"], ["secAcct", "sideAcct"]];
@@ -161,8 +224,7 @@ const setSection = (openId) => SECS.forEach(([btn, box]) => {
 });
 SECS.forEach(([btn], i) => $(btn).addEventListener("click", () => {
   const isOpen = $(btn).getAttribute("aria-expanded") === "true";
-  const next = isOpen ? SECS[1 - i][0] : btn;
-  setSection(next);
+  setSection(isOpen ? SECS[1 - i][0] : btn);
 }));
 setSection("secApps");
 $("logoutBtn").addEventListener("click", async () => {
@@ -176,12 +238,12 @@ $("logoutBtn").addEventListener("click", async () => {
 function showState(msg, action = "") {
   $("board").hidden = true;
   $("state").hidden = false;
-  $("state").innerHTML = `${esc(msg)}${action}`;
+  $("state").innerHTML = esc(msg) + action;
 }
 
 async function boot() {
   const V = "https://www.gstatic.com/firebasejs/10.12.2";
-  const [{ initializeApp }, Au, Fs] = await Promise.all(["app", "auth", "firestore"].map((n) => import(`${V}/firebase-${n}.js`)));
+  const [{ initializeApp }, Au, Fs] = await Promise.all(["app", "auth", "firestore"].map((n) => import(V + "/firebase-" + n + ".js")));
   A = Au; F = Fs;
   const app = initializeApp(firebaseConfig);
   auth = A.getAuth(app); db = F.getFirestore(app);
@@ -199,20 +261,22 @@ async function boot() {
   }
   myRef = F.doc(db, "families", fid, "locations", uid);
   photo = prof.photoURL || "";
-  members = [{ uid, name: nick, photo }];
+  members = [{ uid: uid, name: nick, photo: photo }];
   $("state").hidden = true;
   $("board").hidden = false;
-  loadMap();
-  draw();
+  renderList();
+  initMap();
   unsubs.push(F.onSnapshot(F.query(F.collection(db, "users"), F.where("familyId", "==", fid)), (s) => {
     members = s.docs.map((d) => ({ uid: d.id, name: d.data().displayName || (d.data().email || "").split("@")[0] || "家人", photo: d.data().photoURL || "" }))
       .sort((a, b) => (b.uid === uid) - (a.uid === uid) || a.name.localeCompare(b.name, "zh-Hant"));
-    draw(true);
+    draw(!didFit);
   }, (e) => say(errText(e))));
   unsubs.push(F.onSnapshot(F.collection(db, "families", fid, "locations"), (s) => {
-    const first = !Object.keys(locs).length;
-    locs = Object.fromEntries(s.docs.map((d) => [d.id, d.data()]));
-    draw(first);
+    locs = {};
+    s.docs.forEach((d) => { locs[d.id] = d.data(); });
+    const has = members.some((m) => posOf(m.uid));
+    draw(!didFit && has); // 第一次收到位置時，自動縮放到看得到全家
+    if (has && map) didFit = true;
   }, (e) => say(errText(e))));
   let was = false;
   try { was = localStorage.getItem(shareKey()) === "1"; } catch (e) { /* 無痕模式 */ }
@@ -220,17 +284,22 @@ async function boot() {
   setInterval(() => { if (!document.hidden) { upload(); draw(); } }, 30000);
 }
 
-$("meBtn").addEventListener("click", () => { if (!myRef) return; focus = uid; shown = ""; startWatch(); draw(true); });
-$("allBtn").addEventListener("click", () => { focus = ""; shown = ""; draw(true); });
+$("meBtn").addEventListener("click", () => { if (!myRef) return; focus = uid; zoomNext = true; startWatch(); draw(true); });
+$("allBtn").addEventListener("click", () => { focus = ""; draw(true); });
+$("styleBtn").addEventListener("click", () => { if (map) setLayer(layerKey === "road" ? "sat" : "road"); });
 $("shareSw").addEventListener("change", (e) => setShare(e.target.checked));
 $("people").addEventListener("click", (e) => {
   const b = e.target.closest("[data-id]");
-  if (b) { focus = b.dataset.id; shown = ""; draw(true); }
+  if (b) { focus = b.dataset.id; zoomNext = true; draw(true); }
 });
-// iOS 會在背景暫停定位：離開時停止，回到前景重新開始
+// iOS 會在背景暫停定位：離開時停止，回到前景重新開始並立即回報位置
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { if (watchId !== null) { stopWatch(); document.body.dataset.resume = "1"; } }
-  else if (document.body.dataset.resume) { delete document.body.dataset.resume; sent = null; startWatch(); }
+  else {
+    if (map) map.invalidateSize();
+    if (document.body.dataset.resume) { delete document.body.dataset.resume; sent = null; startWatch(); }
+    draw();
+  }
 });
 window.addEventListener("pagehide", () => { stopWatch(); unsubs.forEach((u) => u()); });
 window.addEventListener("pageshow", (e) => { if (e.persisted) location.reload(); });

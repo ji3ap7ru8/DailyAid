@@ -16,6 +16,8 @@
 <link rel="stylesheet" href="../notice/notice.css">
 <link rel="stylesheet" href="location.css">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" crossorigin>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" crossorigin>
@@ -41,11 +43,12 @@
   <main id="main">
     <div id="state" role="status"><div class="hud-load"><span class="ios-spin" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="hud-txt">載入中…</span></div></div>
     <section id="board" hidden>
-      <div id="mapBox"><div id="map"></div><iframe id="embed" title="Google 地圖" referrerpolicy="no-referrer-when-downgrade" hidden></iframe><p id="hint">按「我的位置」後，iPhone 會詢問是否允許使用定位。</p></div>
+      <div id="mapBox"><div id="map"></div><button type="button" id="styleBtn" aria-label="切換地圖樣式">衛星</button><p id="hint">按「我的位置」後，iPhone 會詢問是否允許使用定位。</p></div>
       <div id="panel">
         <div class="acts2"><button type="button" id="meBtn">我的位置</button><button type="button" id="allBtn">看全家</button></div>
         <label class="share"><span>分享我的位置給家人<small>請保持此頁面開啟，螢幕會維持亮著</small></span><input type="checkbox" id="shareSw" role="switch" switch></label>
         <p id="msg" role="status" hidden></p>
+        <p id="count" aria-live="polite"></p>
         <ul id="people" aria-label="家庭成員"></ul>
       </div>
     </section>
