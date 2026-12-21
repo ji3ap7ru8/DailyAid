@@ -16,6 +16,11 @@
 .share input[switch]{width:auto;height:auto}
 #msg{padding:10px 12px;border-radius:10px;background:#fdecea;color:#a1271d;white-space:pre-line}
 #people{list-style:none}
+.pin-av{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;padding-bottom:8px;pointer-events:none}
+.pin-av>span{border:3px solid #fff;box-sizing:content-box;box-shadow:0 2px 8px #0005}
+.pin-av b{margin-top:2px;padding:0 8px;border-radius:8px;background:#fff;color:#17263f;font-size:13px;white-space:nowrap}
+.pin-av::after{content:"";position:absolute;bottom:0;border:6px solid transparent;border-top-color:#2f62b8;border-bottom:0}
+.pin-av.old{filter:grayscale(1);opacity:.7}
 #people li{display:flex;align-items:center;border-top:1px solid #e5eaf1}
 #people .go{flex:1;min-width:0;min-height:56px;text-align:left}
 #people small{display:block;color:#5d6b82}

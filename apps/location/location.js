@@ -1,12 +1,13 @@
 import { firebaseConfig } from "../../assets/firebase-config.js";
-import { visibleApps, setBrand } from "../../assets/apps.js";
+import { visibleApps, setBrand, paintAvatar } from "../../assets/apps.js";
 import { mapsKey } from "./config.js";
+import { holdAwake, releaseAwake } from "../../assets/tools/wakelock.js";
 
 // 家庭定位：families/{家庭ID}/locations/{uid} = { name, lat, lng, acc, updatedAt }，只有開啟分享的人才有資料
 const $ = (id) => document.getElementById(id);
 const esc = (s = "") => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-let F, A, auth, db, uid = "", fid = "", nick = "", myRef = null;
+let F, A, auth, db, uid = "", fid = "", nick = "", photo = "", Pin = null, myRef = null;
 let me = null, watchId = null, sharing = false, sent = null, focus = "", map = null, shown = "";
 let members = [], locs = {};
 const marks = {}, unsubs = [];
@@ -34,17 +35,17 @@ function startWatch() {
       say("定位權限未開啟。請到 iPhone「設定 → 隱私權與安全性 → 定位服務」開啟定位服務，並將「Safari 網站」設為「使用 App 期間」、開啟「精確位置」，再回來重試。");
     } else say("暫時抓不到位置，會自動再試。");
     draw();
-  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  }, { enableHighAccuracy: true, maximumAge: 1000, timeout: 20000 });
 }
 function stopWatch() {
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
   watchId = null;
 }
-// 節流：移動超過 15 公尺且間隔 5 秒，或滿 30 秒才寫入
+// 節流：移動超過 5 公尺且間隔 3 秒，或滿 30 秒才寫入
 function upload(force) {
   if (!sharing || !me || document.hidden) return;
   const dt = sent ? Date.now() - sent.at : Infinity;
-  if (!force && dt < 30000 && !(dt >= 5000 && meters(sent, me) > 15)) return;
+  if (!force && dt < 30000 && !(dt >= 3000 && meters(sent, me) > 5)) return;
   sent = { ...me, at: Date.now() };
   F.setDoc(myRef, { name: nick, lat: me.lat, lng: me.lng, acc: me.acc, updatedAt: Date.now() })
     .catch((e) => say(errText(e)));
@@ -53,6 +54,7 @@ async function setShare(on) {
   sharing = on;
   sent = null;
   $("shareSw").checked = on;
+  on ? holdAwake("location") : releaseAwake("location"); // 分享中保持螢幕不休眠，定位才不會中斷
   try { on ? localStorage.setItem(shareKey(), "1") : localStorage.removeItem(shareKey()); } catch (e) { /* 無痕模式 */ }
   if (on) { startWatch(); upload(true); }
   else await F.deleteDoc(myRef).catch((e) => say(errText(e)));
@@ -64,6 +66,32 @@ function loadMap() {
   if (!mapsKey) return;
   window.gm_authFailure = () => { map = null; $("map").hidden = true; shown = ""; say("Google 地圖金鑰無效，已改用簡易地圖。"); draw(); };
   window.daMapReady = () => {
+    // 大頭貼標記：自訂圖層，圖片失敗時顯示名稱第一個字
+    Pin = class extends google.maps.OverlayView {
+      constructor() {
+        super();
+        this.el = document.createElement("div");
+        this.el.className = "pin-av";
+        this.av = document.createElement("span");
+        this.tag = document.createElement("b");
+        this.el.append(this.av, this.tag);
+      }
+      update(p, name, url, old) {
+        this.pos = new google.maps.LatLng(p.lat, p.lng);
+        this.el.classList.toggle("old", old);
+        if (this.key !== `${name}|${url}`) { this.key = `${name}|${url}`; paintAvatar(this.av, 44, name, url); this.tag.textContent = name; }
+        this.draw();
+      }
+      onAdd() { this.getPanes().overlayMouseTarget.append(this.el); }
+      draw() {
+        const pr = this.getProjection();
+        if (!pr || !this.pos) return;
+        const q = pr.fromLatLngToDivPixel(this.pos);
+        this.el.style.left = `${q.x}px`;
+        this.el.style.top = `${q.y}px`;
+      }
+      onRemove() { this.el.remove(); }
+    };
     map = new google.maps.Map($("map"), { center: { lat: 23.7, lng: 121 }, zoom: 7, disableDefaultUI: true, zoomControl: true, gestureHandling: "greedy" });
     draw(true);
   };
@@ -94,11 +122,11 @@ function center(fit) {
   }
 }
 function draw(fit) {
-  members.forEach(({ uid: id, name }) => {
+  members.forEach(({ uid: id, name, photo: url }) => {
     const p = posOf(id);
     if (map && p) {
-      marks[id] ||= new google.maps.Marker({ map });
-      marks[id].setOptions({ position: { lat: p.lat, lng: p.lng }, title: name, label: { text: Array.from(name)[0], color: "#fff", fontWeight: "700" } });
+      if (!marks[id]) { marks[id] = new Pin(); marks[id].setMap(map); }
+      marks[id].update(p, name, url, Date.now() - p.updatedAt > 300000);
     } else if (marks[id]) { marks[id].setMap(null); delete marks[id]; }
   });
   Object.keys(marks).forEach((id) => { if (!members.some((m) => m.uid === id)) { marks[id].setMap(null); delete marks[id]; } });
@@ -107,6 +135,12 @@ function draw(fit) {
     const info = !p ? (id === uid ? "尚未定位" : "未分享位置") : `${Date.now() - p.updatedAt > 300000 ? "最後位置 " : ""}${ago(p.updatedAt)}，誤差約 ${p.acc} 公尺`;
     return `<li><button type="button" class="go" data-id="${esc(id)}"${p ? "" : " disabled"}><b>${esc(name)}${id === uid ? "（你）" : ""}</b><small>${info}</small></button>${p ? `<a href="https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lng}" target="_blank" rel="noopener">Google 地圖</a>` : ""}</li>`;
   }).join("");
+  $("people").querySelectorAll("li").forEach((li, i) => {
+    const av = document.createElement("span");
+    paintAvatar(av, 36, members[i].name, members[i].photo);
+    av.style.marginRight = "10px";
+    li.prepend(av);
+  });
   if (members.some((m) => posOf(m.uid))) $("hint").hidden = true;
   center(fit);
 }
@@ -164,13 +198,14 @@ async function boot() {
     return;
   }
   myRef = F.doc(db, "families", fid, "locations", uid);
-  members = [{ uid, name: nick }];
+  photo = prof.photoURL || "";
+  members = [{ uid, name: nick, photo }];
   $("state").hidden = true;
   $("board").hidden = false;
   loadMap();
   draw();
   unsubs.push(F.onSnapshot(F.query(F.collection(db, "users"), F.where("familyId", "==", fid)), (s) => {
-    members = s.docs.map((d) => ({ uid: d.id, name: d.data().displayName || (d.data().email || "").split("@")[0] || "家人" }))
+    members = s.docs.map((d) => ({ uid: d.id, name: d.data().displayName || (d.data().email || "").split("@")[0] || "家人", photo: d.data().photoURL || "" }))
       .sort((a, b) => (b.uid === uid) - (a.uid === uid) || a.name.localeCompare(b.name, "zh-Hant"));
     draw(true);
   }, (e) => say(errText(e))));
