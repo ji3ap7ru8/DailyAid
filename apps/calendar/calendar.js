@@ -65,7 +65,7 @@ function render() {
   $("grid").innerHTML = gridDays().map((d) => {
     const n = onDay(d).length;
     const cls = "d" + (d.slice(0, 7) === mm ? "" : " out") + (d === today ? " now" : "") + (d === sel ? " sel" : "");
-    return `<button type="button" class="${cls}" data-day="${d}" aria-label="${d}，${n} 筆行程"><span>${Number(d.slice(8))}</span>${n ? `<em>${n} 筆</em>` : ""}</button>`;
+    return `<button type="button" class="${cls}" data-day="${d}" aria-label="${d}，${n} 筆行程"><span>${Number(d.slice(8))}</span>${n ? `<em><b>${n}</b>筆</em>` : ""}</button>`;
   }).join("");
   fillDay();
 }
@@ -74,21 +74,40 @@ function render() {
 function fillDay() {
   if (!dayBox || !dayBox.isConnected) return;
   const list = onDay(sel);
-  dayBox.querySelector("h3").textContent = `${Number(sel.slice(5, 7))} 月 ${Number(sel.slice(8))} 日（${"日一二三四五六".charAt(new Date(sel + "T00:00:00Z").getUTCDay())}）`;
-  dayBox.querySelector("ul").innerHTML = list.length
-    ? list.map((e) => `<li><button type="button" data-id="${esc(e.id)}"><time>${e.allDay ? "整天" : e.startDate === sel ? esc(e.startTime) : "接續"}</time><span><b>${esc(e.title || "（無標題）")}</b><small>${esc([e.allDay || e.startDate !== e.endDate ? "" : "到 " + e.endTime, e.location, e.note].filter(Boolean).join("\n"))}</small></span></button></li>`).join("")
-    : `<li class="blank">${$("note").textContent === "讀取中…" ? "讀取中…" : "這天沒有行程"}</li>`;
+  const q = (s) => dayBox.querySelector(s);
+  q(".num").textContent = Number(sel.slice(8));
+  q("h3").textContent = "星期" + "日一二三四五六".charAt(new Date(sel + "T00:00:00Z").getUTCDay());
+  q(".sub").textContent = `${sel.slice(0, 4)} 年 ${Number(sel.slice(5, 7))} 月・${list.length} 筆行程`;
+  const md = (d) => Number(d.slice(5, 7)) + "/" + Number(d.slice(8));
+  const when = (e) => {
+    const many = e.startDate !== e.endDate;
+    if (e.allDay) return many ? `整天・${md(e.startDate)} 到 ${md(e.endDate)}` : "整天";
+    return many ? `${md(e.startDate)} ${e.startTime} 到 ${md(e.endDate)} ${e.endTime}` : `${e.startTime} 到 ${e.endTime}`;
+  };
+  q("ul").innerHTML = list.length
+    ? list.map((e) => `<li><button type="button" data-id="${esc(e.id)}">
+        <span class="when">${esc(when(e))}</span>
+        <b>${esc(e.title || "（無標題）")}</b>
+        ${e.location ? `<span class="meta"><strong>地點</strong>${esc(e.location)}</span>` : ""}
+        ${e.note ? `<span class="meta"><strong>備註</strong>${esc(e.note)}</span>` : ""}
+        <span class="hint">${e.recurring ? "重複行程" : "點一下編輯"}</span>
+      </button></li>`).join("")
+    : `<li class="blank">${$("note").textContent === "讀取中…" ? "讀取中…" : "這天還沒有行程"}</li>`;
 }
 
 function openDay() {
   const m = modal(`
-    <div class="fm">
-      <div class="dhead"><h3></h3><button type="button" data-close class="x" aria-label="關閉">${ic("x")}</button></div>
+    <div class="dayc">
+      <header>
+        <span class="num"></span>
+        <div><h3></h3><p class="sub"></p></div>
+        <button type="button" data-close class="x" aria-label="關閉">${ic("x")}</button>
+      </header>
       <ul class="events"></ul>
-      <div class="facts"><button type="button" class="go"${cfg.url ? "" : " disabled"}>新增行程</button></div>
+      <footer><button type="button" class="add"${cfg.url ? "" : " disabled"}>${ic("plus")} 新增行程</button></footer>
     </div>`);
   dayBox = m;
-  m.querySelector(".go").addEventListener("click", () => { m.close(); openForm(null); });
+  m.querySelector(".add").addEventListener("click", () => { m.close(); openForm(null); });
   m.querySelector("ul").addEventListener("click", (e) => {
     const b = e.target.closest("[data-id]");
     if (!b) return;
