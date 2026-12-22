@@ -1,0 +1,13 @@
+#note{margin:10px 0 0;padding:8px 12px;border-radius:12px;background:var(--amberbg);color:var(--amberfg);font-size:14px}
+#who{width:100%;margin-top:12px;height:44px;padding:0 12px;border-radius:12px;border:1px solid var(--sep);background:var(--card);color:var(--label);font-size:16px}
+.mbar{display:flex;align-items:center;justify-content:space-between;padding:10px 0}
+.mbar h2{font-size:20px;font-weight:900}
+.mbar button{width:48px;height:44px;border-radius:12px;background:var(--fill);color:var(--tint);font-size:28px}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+.week b{padding:4px 0;color:var(--sub)}
+.week b:first-child,.week b:last-child{color:var(--bad)}
+.day{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:76px;padding:4px 1px;border:2px solid transparent;border-radius:10px;background:var(--card);color:var(--label);overflow:hidden}
+.day.now{border-color:var(--tint)}
+.day em{font-style:normal;font-weight:900;color:#fff;border-radius:6px;padding:0 6px;font-size:14px}
+.day small{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;color:var(--sub)}
+#sum{padding:12px 2px;font-weight:800;line-height:1.8}
