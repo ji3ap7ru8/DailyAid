@@ -5,6 +5,8 @@ import { setupNav } from "../../assets/tools/nav.js";
 import { firebaseConfig } from "../../assets/firebase-config.js";
 
 const TYPES = { "班": "#2F62B8", "例": "#DC2626", "休": "#15803D", "國": "#BE185D", "特": "#7C3AED", "補": "#0891B2", "病": "#B45309", "事": "#64748B" };
+const NAMES = { "班": "上班", "例": "例假", "休": "休息", "國": "國定", "特": "特休", "補": "補休", "病": "病假", "事": "事假" };
+const COMMON = ["班", "休", "例", "特"], MORE = ["國", "補", "病", "事"];
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (y, m, d) => y + "-" + pad(m + 1) + "-" + pad(d);
 const keyOf = (u) => "dailyaid.duty." + (u || "local");
@@ -24,13 +26,16 @@ function render() {
     const k = ymd(y, m, d), r = all[k] || {};
     if (r.t) count[r.t] = (count[r.t] || 0) + 1;
     hours += Number(r.h) || 0;
-    html += `<button type="button" class="day${k === today ? " now" : ""}" data-day="${k}"><span>${d}</span>` +
-      (r.t ? `<em style="background:${TYPES[r.t] || "#64748B"}">${esc(r.t)}</em>` : "") +
-      (r.h ? `<small>${esc(r.h)}時</small>` : "") + (r.n ? `<small>${esc(r.n)}</small>` : "") + "</button>";
+    const dow = new Date(y, m, d).getDay();
+    html += `<button type="button" class="day${k === today ? " now" : ""}${dow % 6 ? "" : " we"}${r.t ? " has" : ""}" style="--c:${TYPES[r.t] || "#64748B"}" data-day="${k}"><span>${d}</span>` +
+      (r.t ? `<em>${esc(r.t)}</em>` : "") + (r.h ? `<small>${esc(r.h)}h</small>` : "") + (r.n ? "<i></i>" : "") + "</button>";
   }
   $("title").textContent = y + " 年 " + (m + 1) + " 月";
   $("cal").innerHTML = html;
-  $("sum").textContent = "本月時數 " + Math.round(hours * 100) / 100 + " 小時" + Object.keys(count).map((t) => "｜" + t + " " + count[t]).join("");
+  const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+  const off = ["例", "休", "國", "特", "補"].reduce((n, t) => n + (count[t] || 0), 0);
+  $("sum").innerHTML = `<div class="stats">${stat(Math.round(hours * 100) / 100, "本月時數")}${stat(count["班"] || 0, "上班天")}${stat(off, "休假天")}</div>` +
+    `<div class="tags">${Object.keys(count).map((t) => `<span style="--c:${TYPES[t] || "#64748B"}">${esc(t)} ${count[t]}</span>`).join("")}</div>`;
 }
 
 function flush() {
@@ -53,13 +58,25 @@ function openForm(k) {
   const r = days()[k] || {};
   const ov = document.createElement("div");
   ov.className = "ov";
-  const chip = (t) => `<label class="pickwrap"><input type="radio" name="t" class="sr" value="${t}"${t === (r.t || "") ? " checked" : ""}><span class="pick">${t || "無"}</span></label>`;
-  ov.innerHTML = `<form class="paper" novalidate><div class="prow"><h2>${k}（${"日一二三四五六"[new Date(k.replace(/-/g, "/")).getDay()]}）</h2><button type="button" class="xbtn" data-close aria-label="關閉">${ic("x")}</button></div>
-    <div class="plabel">類別（班＝上班、例＝例假、休＝休息日、國＝國定假日、特＝特休、補＝補休）</div>
-    <div class="chips">${[""].concat(Object.keys(TYPES)).map(chip).join("")}</div>
-    <div class="plabel">時數</div><input class="lin" name="h" type="number" inputmode="decimal" min="0" max="24" step="0.5" value="${esc(r.h || "")}" placeholder="例如 4.5">
-    <div class="plabel">備註</div><input class="lin" name="n" maxlength="60" value="${esc(r.n || "")}" placeholder="例如 17:00–21:00、代班">
-    <div class="pact"><button type="button" class="pdel" data-del>清除</button><button type="submit" class="psave">儲存</button></div></form>`;
+  const chip = (t) => `<label><input type="checkbox" name="t" class="sr" value="${t}"${t === r.t ? " checked" : ""}><span style="--c:${TYPES[t]}"><b>${t}</b>${NAMES[t]}</span></label>`;
+  const extra = MORE.indexOf(r.t) >= 0;
+  const d = new Date(k.replace(/-/g, "/"));
+  ov.innerHTML = `<form class="paper sheet" novalidate><div class="prow"><h2>${d.getMonth() + 1}/${d.getDate()}（${"日一二三四五六"[d.getDay()]}）</h2><button type="button" class="xbtn" data-close aria-label="關閉">${ic("x")}</button></div>
+    <div class="types">${COMMON.map(chip).join("")}</div>
+    <div class="types" data-box="types"${extra ? "" : " hidden"}>${MORE.map(chip).join("")}</div>
+    <button type="button" class="link" data-more="types"${extra ? " hidden" : ""}>更多類別 ▾</button>
+    <div class="hours"><span>時數</span><button type="button" data-h="4">4</button><button type="button" data-h="8">8</button><input name="h" type="number" inputmode="decimal" min="0" max="24" step="0.5" value="${esc(r.h || "")}" placeholder="自訂" aria-label="時數"></div>
+    <input class="lin" name="n" data-box="note" maxlength="60" value="${esc(r.n || "")}" placeholder="備註，例如 17:00–21:00" aria-label="備註"${r.n ? "" : " hidden"}>
+    <button type="button" class="link" data-more="note"${r.n ? " hidden" : ""}>＋ 加備註</button>
+    <div class="pact">${days()[k] ? '<button type="button" class="pdel" data-del>清除</button>' : ""}<button type="submit" class="psave">儲存</button></div></form>`;
+  ov.addEventListener("change", (e) => { // 類別單選，再點一次可取消
+    if (e.target.name === "t" && e.target.checked) ov.querySelectorAll('[name="t"]').forEach((c) => { c.checked = c === e.target; });
+  });
+  ov.addEventListener("click", (e) => {
+    const m = e.target.closest("[data-more]"), h = e.target.closest("[data-h]");
+    if (m) { ov.querySelector(`[data-box="${m.dataset.more}"]`).hidden = false; m.hidden = true; }
+    if (h) ov.querySelector('[name="h"]').value = h.dataset.h;
+  });
   const close = () => ov.remove();
   ov.addEventListener("click", (e) => {
     if (e.target === ov || e.target.closest("[data-close]")) close();
@@ -67,7 +84,7 @@ function openForm(k) {
   });
   ov.querySelector("form").addEventListener("submit", (e) => {
     e.preventDefault();
-    const f = e.target.elements, t = f.namedItem("t").value, h = Number(f.namedItem("h").value) || 0, n = f.namedItem("n").value.trim();
+    const f = e.target.elements, sel = ov.querySelector('[name="t"]:checked'), t = sel ? sel.value : "", h = Number(f.namedItem("h").value) || 0, n = f.namedItem("n").value.trim();
     if (h < 0 || h > 24) { toast("時數需介於 0～24"); return; }
     put(k, t || h || n ? { t: t, h: h, n: n } : null);
     close();
