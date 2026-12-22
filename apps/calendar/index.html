@@ -42,18 +42,17 @@
     <main id="main">
       <div id="state" role="status"><div class="hud-load"><span class="ios-spin" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span><span class="hud-txt">載入中…</span></div></div>
       <section id="board" hidden>
+        <p id="note" role="status" hidden></p>
         <div class="cal">
           <div class="mhead">
             <button type="button" id="prevBtn" aria-label="上個月"><svg class="ic"><use href="#i-chev-l"/></svg></button>
             <h2 id="month" aria-live="polite"></h2>
+            <button type="button" id="todayBtn">今天</button>
             <button type="button" id="nextBtn" aria-label="下個月"><svg class="ic"><use href="#i-chev-r"/></svg></button>
           </div>
           <div class="week" aria-hidden="true"><b>日</b><b>一</b><b>二</b><b>三</b><b>四</b><b>五</b><b>六</b></div>
           <div id="grid"></div>
         </div>
-        <div class="dayhead"><h3 id="dayTitle"></h3><button type="button" id="todayBtn">今天</button><button type="button" id="addBtn">新增行程</button></div>
-        <p id="note" role="status" hidden></p>
-        <ul id="events"></ul>
       </section>
     </main>
   </div>

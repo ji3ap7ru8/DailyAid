@@ -7,7 +7,7 @@ import { $, esc, ic, toast, modal } from "../lifecard/util.js";
 // iOS Safari 相容：不使用 ?. ?? .at() replaceAll 邏輯指派運算子 structuredClone 選擇性 catch 綁定。
 let F = null, AU = null, db = null, auth = null, ref = null, unsub = null;
 let cfg = { url: "", key: "" };
-let events = [], seq = 0;
+let events = [], seq = 0, dayBox = null; // dayBox：目前開啟的單日詳細視窗
 
 const pad = (n) => (n < 10 ? "0" : "") + n;
 // 日期一律用 "YYYY-MM-DD" 字串，以 UTC 計算，避免時區與日光節約造成差一天
@@ -65,14 +65,39 @@ function render() {
   $("grid").innerHTML = gridDays().map((d) => {
     const n = onDay(d).length;
     const cls = "d" + (d.slice(0, 7) === mm ? "" : " out") + (d === today ? " now" : "") + (d === sel ? " sel" : "");
-    return `<button type="button" class="${cls}" data-day="${d}" aria-pressed="${d === sel}" aria-label="${d}，${n} 個行程"><span>${Number(d.slice(8))}</span><i class="${n ? "" : "off"}"></i></button>`;
+    return `<button type="button" class="${cls}" data-day="${d}" aria-label="${d}，${n} 筆行程"><span>${Number(d.slice(8))}</span>${n ? `<em>${n} 筆</em>` : ""}</button>`;
   }).join("");
-  $("dayTitle").textContent = `${Number(sel.slice(5, 7))} 月 ${Number(sel.slice(8))} 日（${"日一二三四五六".charAt(new Date(sel + "T00:00:00Z").getUTCDay())}）`;
-  $("addBtn").disabled = !cfg.url;
+  fillDay();
+}
+
+/* ---------------- 單日詳細（彈出視窗） ---------------- */
+function fillDay() {
+  if (!dayBox || !dayBox.isConnected) return;
   const list = onDay(sel);
-  $("events").innerHTML = list.length
-    ? list.map((e) => `<li><button type="button" data-id="${esc(e.id)}"><time>${e.allDay ? "整天" : e.startDate === sel ? esc(e.startTime) : "接續"}</time><span><b>${esc(e.title || "（無標題）")}</b><small>${esc([e.location, e.note].filter(Boolean).join("\n"))}</small></span></button></li>`).join("")
-    : '<li class="blank">這天沒有行程</li>';
+  dayBox.querySelector("h3").textContent = `${Number(sel.slice(5, 7))} 月 ${Number(sel.slice(8))} 日（${"日一二三四五六".charAt(new Date(sel + "T00:00:00Z").getUTCDay())}）`;
+  dayBox.querySelector("ul").innerHTML = list.length
+    ? list.map((e) => `<li><button type="button" data-id="${esc(e.id)}"><time>${e.allDay ? "整天" : e.startDate === sel ? esc(e.startTime) : "接續"}</time><span><b>${esc(e.title || "（無標題）")}</b><small>${esc([e.allDay || e.startDate !== e.endDate ? "" : "到 " + e.endTime, e.location, e.note].filter(Boolean).join("\n"))}</small></span></button></li>`).join("")
+    : `<li class="blank">${$("note").textContent === "讀取中…" ? "讀取中…" : "這天沒有行程"}</li>`;
+}
+
+function openDay() {
+  const m = modal(`
+    <div class="fm">
+      <div class="dhead"><h3></h3><button type="button" data-close class="x" aria-label="關閉">${ic("x")}</button></div>
+      <ul class="events"></ul>
+      <div class="facts"><button type="button" class="go"${cfg.url ? "" : " disabled"}>新增行程</button></div>
+    </div>`);
+  dayBox = m;
+  m.querySelector(".go").addEventListener("click", () => { m.close(); openForm(null); });
+  m.querySelector("ul").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-id]");
+    if (!b) return;
+    const ev = onDay(sel).filter((x) => x.id === b.getAttribute("data-id"))[0];
+    if (!ev) return;
+    if (!ev.recurring) m.close();
+    openForm(ev);
+  });
+  fillDay();
 }
 
 function goMonth(y, m, day) {
@@ -210,19 +235,13 @@ $("manageBtn").addEventListener("click", openSettings);
 $("prevBtn").addEventListener("click", () => goMonth(year, month - 1));
 $("nextBtn").addEventListener("click", () => goMonth(year, month + 1));
 $("todayBtn").addEventListener("click", () => goMonth(now.getFullYear(), now.getMonth(), today));
-$("addBtn").addEventListener("click", () => openForm(null));
 $("grid").addEventListener("click", (e) => {
   const b = e.target.closest("[data-day]");
   if (!b) return;
   const d = b.getAttribute("data-day");
   if (d.slice(0, 7) !== iso(year, month, 1).slice(0, 7)) goMonth(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, d);
   else { sel = d; render(); }
-});
-$("events").addEventListener("click", (e) => {
-  const b = e.target.closest("[data-id]");
-  if (!b) return;
-  const ev = onDay(sel).filter((x) => x.id === b.getAttribute("data-id"))[0];
-  if (ev) openForm(ev);
+  openDay();
 });
 
 /* ---------------- 啟動 ---------------- */
