@@ -3,6 +3,7 @@
 // family: true = 家庭模式專用（有家庭 ID 才顯示並啟用；沒有家庭 ID 時整個隱藏。應用程式頁本身也會再檢查一次）
 export const APPS = [
   { name: "公告欄", icon: "assets/icon-notice.png", url: "apps/notice/", family: true },
+  { name: "家庭行程", icon: "assets/icon-calendar.png", url: "apps/calendar/", family: true }, // 家庭行程：讀寫 Google 日曆（透過 apps-script/Calendar.gs），設定存在 families/{家庭ID}/settings/calendar
   { name: "生活卡", icon: "assets/icon-lifecard.png", url: "apps/lifecard/", family: true },
   { name: "LINE 推送", icon: "assets/icon-linepush.png", url: "apps/linepush/", family: true }, // LINE 推送：資料（中繼站、Bot Token、接收對象）存在家庭 ID 內，需要綁定家庭 ID
   { name: "App 推送", icon: "assets/icon-push.png", url: "apps/push/", family: true }, // App 推送：可發送通知給家人，iPhone（加入主畫面）、電腦瀏覽器與 Android App 皆可接收；需要綁定家庭 ID
