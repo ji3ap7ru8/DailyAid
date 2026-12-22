@@ -7,6 +7,17 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  // 圖示很少變動：先用快取立即顯示，背景再更新（下次開啟生效）
+  if (/\.(png|webp|svg|jpe?g)$/i.test(new URL(req.url).pathname)) {
+    e.respondWith((async () => {
+      const c = await caches.open(CACHE), hit = await c.match(req);
+      const net = fetch(req, { cache: "no-cache" }).then((res) => { if (res.ok) c.put(req, res.clone()); return res; });
+      if (!hit) return net;
+      e.waitUntil(net.catch(() => {}));
+      return hit;
+    })());
+    return;
+  }
   e.respondWith((async () => {
     try {
       const res = await fetch(req, { cache: "no-cache" }); // 沒變動時只回 304，很快
