@@ -13,6 +13,7 @@ const keyOf = (u) => "dailyaid.duty." + (u || "local");
 const blank = () => ({ d: {}, p: {} }); // d：雲端資料、p：尚未上傳的修改
 let F = null, db = null, me = "", fid = "", cur = "", cache = load(keyOf("")) || blank(), ref = null, unsub = null;
 let month = new Date();
+let hidden = false, locked = false; // hidden：自己設為不公開；locked：對方未公開
 
 const days = () => Object.assign({}, cache.d, cache.p);
 const note = (t) => { $("note").textContent = t; $("note").hidden = !t; };
@@ -35,6 +36,8 @@ function render() {
   const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
   const off = ["例", "休", "國", "特", "補"].reduce((n, t) => n + (count[t] || 0), 0);
   $("sum").innerHTML = `<div class="stats">${stat(Math.round(hours * 100) / 100, "本月時數")}${stat(count["班"] || 0, "上班天")}${stat(off, "休假天")}</div>` +
+    (fid && cur === me && ref ? `<label class="priv"><input type="checkbox" id="priv"${hidden ? " checked" : ""}>不公開我的值班表（家人看不到）</label>` : "") +
+    (locked ? "" : '<button type="button" id="calc">本月結算</button>') +
     `<div class="tags">${Object.keys(count).map((t) => `<span style="--c:${TYPES[t] || "#64748B"}">${esc(t)} ${count[t]}</span>`).join("")}</div>`;
 }
 
@@ -54,6 +57,23 @@ function put(k, rec) {
   flush();
 }
 
+function openCalc() { // 試算用，不保存
+  const pre = ymd(month.getFullYear(), month.getMonth(), 1).slice(0, 8), all = days();
+  const list = Object.keys(all).filter((k) => k.indexOf(pre) === 0 && all[k] && Number(all[k].h) > 0);
+  const total = Math.round(list.reduce((n, k) => n + Number(all[k].h), 0) * 100) / 100;
+  const ov = document.createElement("div");
+  ov.className = "ov";
+  ov.innerHTML = `<div class="paper sheet"><div class="prow"><h2>${month.getMonth() + 1} 月結算</h2><button type="button" class="xbtn" data-close aria-label="關閉">${ic("x")}</button></div>
+    <p class="total"><b>${total}</b> 小時（${list.length} 天）</p>
+    <input class="lin" type="number" inputmode="decimal" min="0" placeholder="時薪（元）" aria-label="時薪">
+    <p class="total">試算薪資 <b data-pay>0</b> 元</p></div>`;
+  ov.querySelector("input").addEventListener("input", (e) => {
+    ov.querySelector("[data-pay]").textContent = Math.round(total * (Number(e.target.value) || 0)).toLocaleString("zh-TW");
+  });
+  ov.addEventListener("click", (e) => { if (e.target === ov || e.target.closest("[data-close]")) ov.remove(); });
+  $("layer").appendChild(ov);
+}
+
 function openForm(k) {
   const r = days()[k] || {};
   const ov = document.createElement("div");
@@ -65,7 +85,8 @@ function openForm(k) {
     <div class="types">${COMMON.map(chip).join("")}</div>
     <div class="types" data-box="types"${extra ? "" : " hidden"}>${MORE.map(chip).join("")}</div>
     <button type="button" class="link" data-more="types"${extra ? " hidden" : ""}>更多類別 ▾</button>
-    <div class="hours"><span>時數</span><button type="button" data-h="4">4</button><button type="button" data-h="8">8</button><input name="h" type="number" inputmode="decimal" min="0" max="24" step="0.5" value="${esc(r.h || "")}" placeholder="自訂" aria-label="時數"></div>
+    <div class="hours" data-box="hours"${r.h ? "" : " hidden"}><span>時數</span><input name="h" type="number" inputmode="decimal" min="0" max="24" step="0.5" value="${esc(r.h || "")}" placeholder="例如 4.5" aria-label="時數"><button type="button" data-clear aria-label="清除時數">✕</button></div>
+    <button type="button" class="link" data-more="hours"${r.h ? " hidden" : ""}>＋ 加時數</button>
     <input class="lin" name="n" data-box="note" maxlength="60" value="${esc(r.n || "")}" placeholder="備註，例如 17:00–21:00" aria-label="備註"${r.n ? "" : " hidden"}>
     <button type="button" class="link" data-more="note"${r.n ? " hidden" : ""}>＋ 加備註</button>
     <div class="pact">${days()[k] ? '<button type="button" class="pdel" data-del>清除</button>' : ""}<button type="submit" class="psave">儲存</button></div></form>`;
@@ -73,9 +94,9 @@ function openForm(k) {
     if (e.target.name === "t" && e.target.checked) ov.querySelectorAll('[name="t"]').forEach((c) => { c.checked = c === e.target; });
   });
   ov.addEventListener("click", (e) => {
-    const m = e.target.closest("[data-more]"), h = e.target.closest("[data-h]");
+    const m = e.target.closest("[data-more]"), x = e.target.closest("[data-clear]");
     if (m) { ov.querySelector(`[data-box="${m.dataset.more}"]`).hidden = false; m.hidden = true; }
-    if (h) ov.querySelector('[name="h"]').value = h.dataset.h;
+    if (x) ov.querySelector('[name="h"]').value = "";
   });
   const close = () => ov.remove();
   ov.addEventListener("click", (e) => {
@@ -98,6 +119,10 @@ function show(uid) {
   cur = uid;
   cache = load(keyOf(uid)) || blank();
   ref = null;
+  hidden = false;
+  locked = false;
+  if (uid !== me) cache.d = {};
+  note("");
   render();
   const target = fid ? F.doc(db, "families", fid, "duty", uid) : personal(uid);
   const own = uid === me;
@@ -109,10 +134,11 @@ function show(uid) {
       copied = true;
       F.getDoc(personal(me)).then((p) => {
         if (p.exists()) return F.setDoc(target, p.data(), { merge: true });
-        ref = target; flush();
+        ref = target; flush(); render();
       }).catch(failed);
       return;
     }
+    hidden = !!(snap.exists() && snap.data().private);
     cache.d = (snap.exists() && snap.data().days) || {};
     // 自己的資料同步留一份在個人帳號，退出家庭後仍在
     if (own && fid && snap.exists() && !snap.metadata.hasPendingWrites) F.setDoc(personal(me), { days: cache.d }).catch(() => {});
@@ -122,7 +148,13 @@ function show(uid) {
     if (first) flush();
     note("");
     render();
-  }, failed);
+  }, (e) => {
+    if (own || e.code !== "permission-denied") return failed(e);
+    localStorage.removeItem(keyOf(uid));
+    cache = blank(); ref = null; locked = true;
+    render();
+    note("這位成員的值班表未公開。");
+  });
 }
 
 async function start() {
@@ -153,7 +185,13 @@ const move = (n) => { month = new Date(month.getFullYear(), month.getMonth() + n
 $("prev").onclick = () => move(-1);
 $("next").onclick = () => move(1);
 $("today").onclick = () => { month = new Date(); render(); };
-$("cal").onclick = (e) => { const b = e.target.closest("[data-day]"); if (b) openForm(b.dataset.day); };
+$("cal").onclick = (e) => { const b = e.target.closest("[data-day]"); if (b && !locked) openForm(b.dataset.day); };
+$("sum").onclick = (e) => { if (e.target.id === "calc") openCalc(); };
+$("sum").onchange = (e) => {
+  if (e.target.id !== "priv" || !ref) return;
+  hidden = e.target.checked;
+  F.setDoc(ref, { private: hidden }, { merge: true }).catch(failed);
+};
 $("who").onchange = (e) => show(e.target.value);
 render();
 start().catch(failed);
