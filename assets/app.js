@@ -111,6 +111,7 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName, getName, getPho
     if (v === "password") $("pwCur").value = $("pwNew").value = $("pwNew2").value = "";
     if (v !== "family") $("optMembers").setAttribute("aria-expanded", "false"), $("memList").hidden = true;
     if (v === "line") loadLine();
+    if (v === "cal") loadCal();
     render();
   };
   const open = (v) => {
@@ -343,6 +344,34 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName, getName, getPho
     lnRender();
     lnPersist(edited ? "已更新。" : "已新增。");
   };
+  // 家庭行程設定：families/{家庭ID}/settings/calendar = { url, key }，家庭成員共用
+  const loadCal = async () => {
+    $("calUrl").value = $("calKey").value = "";
+    $("calKey").classList.remove("show");
+    $("calEye").textContent = "顯示";
+    $("calEye").setAttribute("aria-pressed", "false");
+    if (!api) return;
+    $("calSave").disabled = true; // 讀取完成前不能儲存，避免蓋掉原本的設定
+    hud(true);
+    try {
+      const d = await api.calLoad();
+      $("calUrl").value = d.url || "";
+      $("calKey").value = d.key || "";
+      $("calSave").disabled = false;
+    } catch (err) { say(ERRORS[err.code] || err.message || "家庭行程設定讀取失敗。"); }
+    hud(false);
+  };
+  $("calEye").addEventListener("click", () => {
+    const on = $("calKey").classList.toggle("show");
+    $("calEye").textContent = on ? "隱藏" : "顯示";
+    $("calEye").setAttribute("aria-pressed", String(on));
+  });
+  $("calSave").addEventListener("click", () => {
+    const url = $("calUrl").value.trim(), key = $("calKey").value.trim();
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) return say("網址需為 script.google.com 開頭、/exec 結尾。");
+    if (!key) return say("請輸入通行碼。");
+    run(async () => { await api.calTest(url, key); await api.calSave({ url, key }); }, "已連接 Google 日曆。");
+  });
   const loadLine = async () => {
     Object.assign(ln, { ready: false, url: "", token: "", targets: [], edit: "" });
     $("lnName").value = $("lnUid").value = "";
@@ -456,6 +485,11 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName, getName, getPho
     const lineRef = () => {
       if (!profile.familyId) throw new Error("尚未加入家庭。");
       return F.doc(db, "families", profile.familyId, "settings", "lineNotify");
+    };
+
+    const calRef = () => {
+      if (!profile.familyId) throw new Error("尚未加入家庭。");
+      return F.doc(db, "families", profile.familyId, "settings", "calendar");
     };
 
     const refresh = async () => {
@@ -575,6 +609,15 @@ import { visibleApps, setHasFamily, getOrder, setOrder, setName, getName, getPho
         await setFamily(id, "member");
       },
       leave: async () => { await setFamily("", ""); pickFamily(""); },
+      calLoad: async () => (await F.getDoc(calRef())).data() || {},
+      calSave: (data) => F.setDoc(calRef(), data),
+      calTest: async (url, key) => {
+        let r;
+        try { // text/plain 避免 CORS 預檢
+          r = await (await fetch(url, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ action: "ping", key }) })).json();
+        } catch (e) { throw new Error("連不到中繼站，請檢查網址，以及部署的存取權是否為「任何人」。"); }
+        if (!r.success) throw new Error(r.message || "測試失敗");
+      },
       lineLoad: async () => (await F.getDoc(lineRef())).data() || {},
       lineSave: (data) => F.setDoc(lineRef(), { ...data, updatedAt: Date.now(), updatedBy: auth.currentUser.uid }),
     };

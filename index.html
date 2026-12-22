@@ -134,6 +134,9 @@
         <ul id="memList" hidden></ul>
       </div>
       <div class="grp">
+        <button type="button" class="cell opt" data-go="cal"><span>家庭行程設定</span><i aria-hidden="true">›</i></button>
+      </div>
+      <div class="grp">
         <button type="button" class="cell opt" data-go="line"><span>LINE Notify</span><i aria-hidden="true">›</i></button>
       </div>
       <div class="grp idg"><span class="k">家庭 ID</span><code id="famId"></code></div>
@@ -160,6 +163,19 @@
         </div>
       </div>
       <div class="stack"><button class="btn plain" data-close>取消</button></div>
+    </div>
+  </div>
+
+  <div id="cal" class="pv" data-view="cal" hidden>
+    <h3 class="stitle">家庭行程設定</h3>
+    <div class="grp">
+      <label class="cell"><span class="k">中繼站</span><input id="calUrl" type="url" inputmode="url" placeholder="…/exec 網址" aria-label="Google 日曆中繼站網址" maxlength="500" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+      <div class="cell"><span class="k">通行碼</span><input id="calKey" class="mask" placeholder="與 KEY 相同" aria-label="通行碼" maxlength="200" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done"><button type="button" class="eye" id="calEye" aria-pressed="false">顯示</button></div>
+    </div>
+    <p class="hint">填入 apps-script/Calendar.gs 部署後的網址與 KEY。資料存在家庭 ID 內，全家共用。</p>
+    <div class="stack">
+      <button type="button" class="btn primary" id="calSave">測試並儲存</button>
+      <button type="button" class="btn plain" data-go="family">返回</button>
     </div>
   </div>
 

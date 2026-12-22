@@ -3,7 +3,7 @@ import { visibleApps, setBrand } from "../../assets/apps.js";
 import { $, esc, ic, toast, modal } from "../lifecard/util.js";
 
 // 家庭行程：行程存在 Google 日曆，透過 Apps Script 網頁應用程式（apps-script/Calendar.gs）讀寫，使用者不需要登入 Google。
-// 中繼站網址與通行碼存在 families/{家庭ID}/settings/calendar，只有家庭成員能讀取。未綁定家庭 ID 不能使用。
+// 中繼站網址與通行碼在首頁「家庭設定 → 家庭行程設定」填寫，存在 families/{家庭ID}/settings/calendar，只有家庭成員能讀取。未綁定家庭 ID 不能使用。
 // iOS Safari 相容：不使用 ?. ?? .at() replaceAll 邏輯指派運算子 structuredClone 選擇性 catch 綁定。
 let F = null, AU = null, db = null, auth = null, ref = null, unsub = null;
 let cfg = { url: "", key: "" };
@@ -42,7 +42,9 @@ async function call(body, conf) {
 
 async function load() {
   const my = ++seq;
-  if (!cfg.url) { events = []; note("尚未連接 Google 日曆，請點右上角「設定」。"); render(); return; }
+  if (!cfg.url) { events = []; note("尚未連接 Google 日曆");
+    $("note").innerHTML = '尚未連接 Google 日曆，請到 <a href="../../#family">家庭設定 → 家庭行程設定</a>';
+    render(); return; }
   const days = gridDays();
   note("讀取中…");
   try {
@@ -195,36 +197,6 @@ function openForm(ev) {
   });
 }
 
-/* ---------------- 設定（全家共用） ---------------- */
-function openSettings() {
-  const m = modal(`
-    <form class="fm" novalidate>
-      <div class="dhead"><h3>連接 Google 日曆</h3><button type="button" data-close class="x" aria-label="關閉">${ic("x")}</button></div>
-      <ol class="steps"><li>到 script.google.com 建立新專案，貼上 apps-script/Calendar.gs</li><li>把程式最上方的 KEY 改成自己的通行碼</li><li>部署為網頁應用程式：執行身分「我」、存取權「任何人」</li><li>把 /exec 網址與通行碼填在下面</li></ol>
-      <label class="fl">中繼站網址<input class="fld" name="url" type="url" autocapitalize="off" autocorrect="off" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(cfg.url)}"></label>
-      <label class="fl">通行碼<input class="fld" name="key" type="password" autocomplete="off" value="${esc(cfg.key)}"></label>
-      <p class="err" hidden></p>
-      <div class="facts"><button type="button" data-close class="bk">取消</button><button type="submit" class="go">測試並儲存</button></div>
-    </form>`);
-  const form = m.querySelector("form"), go = m.querySelector(".go"), err = m.querySelector(".err");
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const next = { url: form.elements.url.value.trim(), key: form.elements.key.value.trim() };
-    const fail = (t) => { err.textContent = t; err.hidden = false; go.disabled = false; go.textContent = "測試並儲存"; };
-    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(next.url)) return fail("網址需為 script.google.com 開頭、/exec 結尾");
-    if (!next.key) return fail("請輸入通行碼");
-    go.disabled = true; go.textContent = "測試中…"; err.hidden = true;
-    try {
-      await call({ action: "ping" }, next);
-      await F.setDoc(ref, next);
-      m.close();
-      toast("已連接 Google 日曆");
-    } catch (x) {
-      fail(x.code === "permission-denied" ? "沒有權限寫入家庭設定，請檢查 Firestore 規則。" : x.message);
-    }
-  });
-}
-
 /* ---------------- 左側欄（電腦版顯示） ---------------- */
 const root = new URL("../../", location.href);
 $("sideList").innerHTML = visibleApps((a) => new URL(a.url, root).pathname === location.pathname).map((a) => {
@@ -250,7 +222,6 @@ $("logoutBtn").addEventListener("click", async () => {
 });
 
 /* ---------------- 事件 ---------------- */
-$("manageBtn").addEventListener("click", openSettings);
 $("prevBtn").addEventListener("click", () => goMonth(year, month - 1));
 $("nextBtn").addEventListener("click", () => goMonth(year, month + 1));
 $("todayBtn").addEventListener("click", () => goMonth(now.getFullYear(), now.getMonth(), today));
@@ -265,7 +236,7 @@ $("grid").addEventListener("click", (e) => {
 
 /* ---------------- 啟動 ---------------- */
 function showState(msg, action) {
-  $("board").hidden = true; $("manageBtn").hidden = true;
+  $("board").hidden = true;
   $("state").hidden = false;
   $("state").innerHTML = `${esc(msg)}${action || ""}`;
 }
@@ -288,7 +259,7 @@ async function boot() {
     return;
   }
 
-  $("state").hidden = true; $("board").hidden = false; $("manageBtn").hidden = false;
+  $("state").hidden = true; $("board").hidden = false;
   render();
   ref = F.doc(db, "families", prof.familyId, "settings", "calendar");
   unsub = F.onSnapshot(ref, (s) => {
