@@ -15,6 +15,7 @@ let F = null, db = null, me = "", fid = "", cur = "", cache = load(keyOf("")) ||
 let month = new Date();
 let hidden = false, locked = false; // hidden：自己設為不公開；locked：對方未公開
 
+const persist = (u, c) => save(keyOf(u), u && u !== me ? { d: {}, p: c.p } : c);
 const days = () => Object.assign({}, cache.d, cache.p);
 const note = (t) => { $("note").textContent = t; $("note").hidden = !t; };
 const failed = (e) => note(e && e.code === "permission-denied" ? "雲端沒有權限（請檢查 Firestore 規則），修改暫存在本機。" : "雲端連線失敗，修改暫存在本機。");
@@ -38,16 +39,16 @@ function render() {
 
 function flush() {
   if (!ref) return;
-  const c = cache, key = keyOf(cur);
+  const c = cache, uid = cur;
   Object.keys(c.p).forEach((k) => {
     const rec = c.p[k];
     F.setDoc(ref, { days: { [k]: rec || F.deleteField() } }, { merge: true })
-      .then(() => { if (c.p[k] === rec) delete c.p[k]; save(key, c); }).catch(failed);
+      .then(() => { if (c.p[k] === rec) delete c.p[k]; persist(uid, c); }).catch(failed);
   });
 }
 function put(k, rec) {
   cache.p[k] = rec;
-  save(keyOf(cur), cache);
+  persist(cur, cache);
   render();
   flush();
 }
@@ -141,6 +142,7 @@ function show(uid) {
     if (!snap.exists() && own && fid && !copied) {
       copied = true;
       F.getDoc(personal(me)).then((p) => {
+        if (cur !== uid) return;
         if (p.exists()) return F.setDoc(target, p.data(), { merge: true });
         ref = target; flush(); render();
       }).catch(failed);
@@ -149,8 +151,12 @@ function show(uid) {
     hidden = !!(snap.exists() && snap.data().private);
     cache.d = (snap.exists() && snap.data().days) || {};
     // 自己的資料同步留一份在個人帳號，退出家庭後仍在
-    if (own && fid && snap.exists() && !snap.metadata.hasPendingWrites) F.setDoc(personal(me), { days: cache.d }).catch(() => {});
-    save(keyOf(uid), cache);
+    if (own && fid && snap.exists() && !snap.metadata.hasPendingWrites) {
+      const text = JSON.stringify(cache.d), mk = "dailyaid.duty.mirror." + me;
+      if (load(mk) !== null && load(mk).text === text) { /* 沒變動 */ }
+      else F.setDoc(personal(me), { days: cache.d }).then(() => save(mk, { text: text })).catch(() => {});
+    }
+    persist(uid, cache);
     const first = !ref;
     ref = target;
     if (first) flush();
@@ -201,6 +207,16 @@ $("priv").onchange = (e) => {
   hidden = e.target.checked;
   F.setDoc(ref, { private: hidden }, { merge: true }).catch(failed);
 };
+let sx = 0, sy = 0;
+$("cal").addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+$("cal").addEventListener("touchend", (e) => {
+  const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) move(dx < 0 ? 1 : -1);
+}, { passive: true });
+window.addEventListener("pagehide", () => { if (unsub) { unsub(); unsub = null; } });
+window.addEventListener("pageshow", (e) => { if (e.persisted && cur && F) show(cur); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) render(); });
+window.addEventListener("online", () => { if (!ref && !locked) location.reload(); });
 $("who").onchange = (e) => show(e.target.value);
 render();
 start().catch(failed);
