@@ -43,11 +43,15 @@
     <main id="main">
       <section id="pane">
         <p id="note" role="status" hidden></p>
-        <select id="who" aria-label="查看家庭成員" hidden></select>
+        <div class="tools">
+          <select id="who" aria-label="查看家庭成員" hidden></select>
+          <label id="privBox" hidden><input type="checkbox" id="priv">不公開</label>
+          <button type="button" id="daysBtn">本月天數</button>
+          <button type="button" id="calc">時數結算</button>
+        </div>
         <div class="mbar"><button type="button" id="prev" aria-label="上個月">‹</button><h2 id="title"></h2><button type="button" id="next" aria-label="下個月">›</button></div>
         <div class="week"><b>日</b><b>一</b><b>二</b><b>三</b><b>四</b><b>五</b><b>六</b></div>
         <div id="cal" class="week"></div>
-        <div id="sum"></div>
       </section>
     </main>
   </div>

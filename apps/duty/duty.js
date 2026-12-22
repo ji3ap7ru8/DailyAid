@@ -21,24 +21,19 @@ const failed = (e) => note(e && e.code === "permission-denied" ? "雲端沒有�
 
 function render() {
   const y = month.getFullYear(), m = month.getMonth(), all = days(), now = new Date();
-  const today = ymd(now.getFullYear(), now.getMonth(), now.getDate()), count = {};
-  let hours = 0, html = "<span></span>".repeat(new Date(y, m, 1).getDay());
+  const today = ymd(now.getFullYear(), now.getMonth(), now.getDate());
+  let html = "<span></span>".repeat(new Date(y, m, 1).getDay());
   for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
     const k = ymd(y, m, d), r = all[k] || {};
-    if (r.t) count[r.t] = (count[r.t] || 0) + 1;
-    hours += Number(r.h) || 0;
     const dow = new Date(y, m, d).getDay();
     html += `<button type="button" class="day${k === today ? " now" : ""}${dow % 6 ? "" : " we"}${r.t ? " has" : ""}" style="--c:${TYPES[r.t] || "#64748B"}" data-day="${k}"><span>${d}</span>` +
       (r.t ? `<em>${esc(r.t)}</em>` : "") + (r.h ? `<small>${esc(r.h)}h</small>` : "") + (r.n ? "<i></i>" : "") + "</button>";
   }
   $("title").textContent = y + " 年 " + (m + 1) + " 月";
   $("cal").innerHTML = html;
-  const stat = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
-  const off = ["例", "休", "國", "特", "補"].reduce((n, t) => n + (count[t] || 0), 0);
-  $("sum").innerHTML = `<div class="stats">${stat(Math.round(hours * 100) / 100, "本月時數")}${stat(count["班"] || 0, "上班天")}${stat(off, "休假天")}</div>` +
-    (fid && cur === me && ref ? `<label class="priv"><input type="checkbox" id="priv"${hidden ? " checked" : ""}>不公開我的值班表（家人看不到）</label>` : "") +
-    (locked ? "" : '<button type="button" id="calc">本月結算</button>') +
-    `<div class="tags">${Object.keys(count).map((t) => `<span style="--c:${TYPES[t] || "#64748B"}">${esc(t)} ${count[t]}</span>`).join("")}</div>`;
+  $("privBox").hidden = !(fid && cur === me && ref);
+  $("priv").checked = hidden;
+  $("daysBtn").disabled = $("calc").disabled = locked;
 }
 
 function flush() {
@@ -57,13 +52,26 @@ function put(k, rec) {
   flush();
 }
 
+function openDays() { // 本月各類別次數
+  const pre = ymd(month.getFullYear(), month.getMonth(), 1).slice(0, 8), all = days(), count = {};
+  Object.keys(all).forEach((k) => { if (k.indexOf(pre) === 0 && all[k] && all[k].t) count[all[k].t] = (count[all[k].t] || 0) + 1; });
+  const sum = (a) => a.reduce((n, t) => n + (count[t] || 0), 0);
+  const ov = document.createElement("div");
+  ov.className = "ov";
+  ov.innerHTML = `<div class="paper sheet"><div class="prow"><h2>${month.getMonth() + 1} 月天數</h2><button type="button" class="xbtn" data-close aria-label="關閉">${ic("x")}</button></div>
+    <div class="stats">${[["上班", ["班"]], ["休假", ["例", "休", "國", "特", "補"]], ["請假", ["病", "事"]]].map((g) => `<div class="stat"><b>${sum(g[1])}</b><span>${g[0]}</span></div>`).join("")}</div>
+    <div class="tags">${Object.keys(TYPES).filter((t) => count[t]).map((t) => `<span style="--c:${TYPES[t]}">${NAMES[t]} ${count[t]}</span>`).join("")}</div></div>`;
+  ov.addEventListener("click", (e) => { if (e.target === ov || e.target.closest("[data-close]")) ov.remove(); });
+  $("layer").appendChild(ov);
+}
+
 function openCalc() { // 試算用，不保存
   const pre = ymd(month.getFullYear(), month.getMonth(), 1).slice(0, 8), all = days();
   const list = Object.keys(all).filter((k) => k.indexOf(pre) === 0 && all[k] && Number(all[k].h) > 0);
   const total = Math.round(list.reduce((n, k) => n + Number(all[k].h), 0) * 100) / 100;
   const ov = document.createElement("div");
   ov.className = "ov";
-  ov.innerHTML = `<div class="paper sheet"><div class="prow"><h2>${month.getMonth() + 1} 月結算</h2><button type="button" class="xbtn" data-close aria-label="關閉">${ic("x")}</button></div>
+  ov.innerHTML = `<div class="paper sheet"><div class="prow"><h2>${month.getMonth() + 1} 月時數結算</h2><button type="button" class="xbtn" data-close aria-label="關閉">${ic("x")}</button></div>
     <p class="total"><b>${total}</b> 小時（${list.length} 天）</p>
     <input class="lin" type="number" inputmode="decimal" min="0" placeholder="時薪（元）" aria-label="時薪">
     <p class="total">試算薪資 <b data-pay>0</b> 元</p></div>`;
@@ -186,9 +194,10 @@ $("prev").onclick = () => move(-1);
 $("next").onclick = () => move(1);
 $("today").onclick = () => { month = new Date(); render(); };
 $("cal").onclick = (e) => { const b = e.target.closest("[data-day]"); if (b && !locked) openForm(b.dataset.day); };
-$("sum").onclick = (e) => { if (e.target.id === "calc") openCalc(); };
-$("sum").onchange = (e) => {
-  if (e.target.id !== "priv" || !ref) return;
+$("calc").onclick = openCalc;
+$("daysBtn").onclick = openDays;
+$("priv").onchange = (e) => {
+  if (!ref) return;
   hidden = e.target.checked;
   F.setDoc(ref, { private: hidden }, { merge: true }).catch(failed);
 };
